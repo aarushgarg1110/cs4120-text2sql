@@ -11,3 +11,6 @@ wheels/
 
 # macOS
 .DS_Store
+
+# Unpacked data (created by scripts/setup_data.py)
+data/wikisql/raw/
