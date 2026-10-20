@@ -1,7 +1,7 @@
 import json
+from pathlib import Path
 
-# run from repo root
-PATH_TO_DATA = "data/wikisql/raw/"
+PATH_TO_DATA = str(Path(__file__).resolve().parents[2] / "data" / "wikisql" / "raw") + "/"
 
 def load_tables(split):
     tableids_to_tables = {}
