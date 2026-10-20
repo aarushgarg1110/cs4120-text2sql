@@ -14,3 +14,11 @@
 # Then for testing, take question, run headers and values extraction, store them, vectorize the masked question, take the most similar's 
 # modified sql and drop in the values we stored in the HEADER_VALUE_DICT into the masked-formatted sql. 
 # That becomes the final answer.
+
+def mask_question(question_obj):
+    q_txt = question_obj["question"]
+    normalized_q_txt = normalize_q_text(question_text)
+    table_ref = question_obj["table"]
+
+    headers, taken_words = find_headers(normalized_q_txt, table_ref)
+    values = find_values(normalize_q_text, table, taken_words)
