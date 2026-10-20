@@ -3,8 +3,8 @@
 # Firstly load up training data, then:
 # 1) Take the question, normalize/lemmatize it.
 # 2) Take the table associated with it, grab the headers, normalize (store the {table id: normalized headers}
-#    so we can check for table id and grab noramlized headers quickly). 
-# 3) Check for each word of the question, if it's in the normalized header names. After, also 
+#    so we can check for table id and grab normalized headers quickly). 
+# 3) Check for each header, if it's in the normalized text. After, also 
 #    check for each word that was not marked [HEADER], check if the rows include it, then mark it 
 #    as VALUE. When running on rows, build the extracted HEADER_VALUE_DICT = { HEADERS: [ all header indexes (wikisql format uses header indexes) 
 #    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
@@ -18,6 +18,7 @@
 # should get removed
 PUNCTUATION = "?,.!()'\"/:;-"
 
+# lowercase and remove punctuation, may change later
 def normalize_tokens(text):
     text = str(text).lower()
 
@@ -26,6 +27,7 @@ def normalize_tokens(text):
 
     return text.split()
 
+# make sure the positions of the header/value are not yet taken
 def isnt_taken(taken_set, start_idx, tokens_len):
     for i in range(start_idx, start_idx + tokens_len):
         if i in taken_set:
@@ -33,6 +35,7 @@ def isnt_taken(taken_set, start_idx, tokens_len):
 
     return True
 
+# check if the question includes the [header/value] tokens 
 def find_tokens_in_question(q_tokens, tokens, taken_set):
     tokens_len = len(tokens)
     
@@ -42,6 +45,8 @@ def find_tokens_in_question(q_tokens, tokens, taken_set):
 
     return None
 
+# check if our question includes any of the table's headers by 
+# looping through tables headers one at a time
 def find_headers(q_tokens, table):
     headers = []
     taken_set = set()
@@ -53,7 +58,7 @@ def find_headers(q_tokens, table):
 
         if start_idx is not None:
             # reserve these positions as taken for HEADER
-            for i in range(start_idx, start_idx + size):
+            for i in range(start_idx, start_idx + len(header_tokens)):
                 taken_set.add(i)
             
             headers.append({"type": "[HEADER]", "col": col, "start": start_idx, "size": len(header_tokens)})
@@ -61,12 +66,46 @@ def find_headers(q_tokens, table):
     return headers, taken_set
 
 
-        
+# pretty much identical to find_headers, we're extracting values (cells in tables)
+def find_values(q_tokens, table, taken_set):
+    values = []
 
-def find_values(text, table, taken_set):
-    pass
+    for row in table["rows"]:
+        for col, cell in enumerate(row):
+            # again, may be multiple words
+            cell_tokens = normalize_tokens(cell)
+            start_idx = find_tokens_in_question(q_tokens, cell_tokens, taken_set)
+
+            if start_idx is not None:
+                for i in range(start_idx, start_idx + len(cell_tokens)):
+                    taken_set.add(i)
+
+                values.append({"type": "[VALUE]", "col": col, "text": str(cell),
+                               "start": start_idx, "size": len(cell_tokens)})
+
+    return values
+
+# turn each original question into masked question using extracted headers and values
+def create_masked_question(q_tokens, headers, values):
+    q_list = list(q_tokens)
+    all_h_and_v = headers + values
+
+    for item in all_h_and_v:
+        q_list[item["start"]] = item["type"] # replace word with [HEADER] or [VALUE]
+
+        # because H/V could be more than one word, replace the rest of the words following 
+        # start idx with None. These will be removed to get ""... [HEADER] ..."" instead of ""... [HEADER] None None ...""
+        for i in range(item["start"] + 1, item["start"] + item["size"]): 
+            q_list[i] = None
+
+    while None in q_list:
+        q_list.remove(None)
+
+    return q_list
 
 
+
+# main controlling function
 def mask_question(question_obj):
     question = question_obj["question"]
     q_tokens = normalize_tokens(question)
@@ -74,4 +113,15 @@ def mask_question(question_obj):
 
     headers, taken_set = find_headers(q_tokens, table_ref)
     values = find_values(q_tokens, table_ref, taken_set)
+
+    # Because we may encounter header in header list in position 0, 
+    # but it really appears in the question in question's position 5, we gotta 
+    # sort by position start index in question (when we drop elements into sql skeleton, 
+    # we do it sequentially).
+    headers.sort(key = lambda item: item["start"])
+    values.sort(key = lambda item: item["start"])
+
+    # now we take original text's tokens, where headers and values are, 
+    # and return (ex) "What [HEADER] did [VALUE] ... "
+    masked_question = create_masked_question(q_tokens, headers, values)
 
