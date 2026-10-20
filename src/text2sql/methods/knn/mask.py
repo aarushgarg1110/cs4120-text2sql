@@ -8,14 +8,9 @@
 #    check for each word that was not marked [HEADER], check if the rows include it, then mark it 
 #    as VALUE. When running on rows, build the extracted HEADER_VALUE_DICT = { HEADERS: [ all header indexes (wikisql format uses header indexes) 
 #    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
-# 4) Take that question's associated sql, somehow replace right elements with masked [HEADER/VALUE] (not really sure how this will be done yet) 
-# 5) Make an embedding of that masked question (linked with masked sql)
+# 4) (Not here, in knn.py more likely) Take that question's associated sql, replace sel: int with which HEADER, same with replacing condition with VALUE
 
-# Then for testing, take question, run headers and values extraction, store them, vectorize the masked question, take the most similar's 
-# modified sql and drop in the values we stored in the HEADER_VALUE_DICT into the masked-formatted sql. 
-# That becomes the final answer.
-
-# should get removed
+# should get removed from tokens
 PUNCTUATION = "?,.!()'\"/:;-"
 
 # lowercase and remove punctuation, may change later
@@ -125,3 +120,4 @@ def mask_question(question_obj):
     # and return (ex) "What [HEADER] did [VALUE] ... "
     masked_question = create_masked_question(q_tokens, headers, values)
 
+    return masked_question, headers, values
