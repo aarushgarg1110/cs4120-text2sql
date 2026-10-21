@@ -1,7 +1,8 @@
 import torch
-import math
 import torch.nn as nn
 
+# Based on https://pytorch.org/tutorials/beginner/transformer_tutorial.html
+# NOTE: copy mechanism and GloVe will be fully initialized later
 class TransformerSeq2Seq(nn.Module):
     """
     Transformer-based sequence-to-sequence model for text-to-SQL generation.
@@ -133,4 +134,6 @@ class TransformerSeq2Seq(nn.Module):
                                     tgt_key_padding_mask = target_padding, 
                                     memory_key_padding_mask = source_padding)
 
+        # linear layer to convert decoder output to vocab scores
+        # self.fc_out = nn.Linear(d_model, output_vocab_size)
         return self.fc_out(output)
