@@ -11,14 +11,14 @@ COND_OPS = ["=", ">", "<"]
 
 def to_sql(query: dict, header: list[str]) -> str:
     """Write a query as SQL with real column names, e.g. SELECT COUNT("Player") FROM table WHERE "Team" = 'Toronto'."""
-    column = _quote_name(header[query["sel"]])
+    column = quote_name(header[query["sel"]])
     select = f"{AGG_OPS[query['agg']]}({column})" if query["agg"] else column
-    conditions = [f"{_quote_name(header[col])} {COND_OPS[op]} {_quote_value(value)}" for col, op, value in query["conds"]]
+    conditions = [f"{quote_name(header[col])} {COND_OPS[op]} {_quote_value(value)}" for col, op, value in query["conds"]]
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
     return f"SELECT {select} FROM table{where}"
 
 
-def _quote_name(name: str) -> str:
+def quote_name(name: str) -> str:
     """Column names go in double quotes; a quote inside a name is doubled, as SQL requires."""
     return '"' + name.replace('"', '""') + '"'
 
