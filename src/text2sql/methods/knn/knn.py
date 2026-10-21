@@ -17,6 +17,30 @@ from text2sql.methods.knn.mask import mask_question
 # 4) Return the filled-in SQL template as the final answer
 
 def create_sql_template(sql, headers, values):
+    select_idx = None 
+
+    # Ex: headers value = {'type': '[HEADER]', 'col': 5, 'start': 3, 'size': 2}, 
+    #                     {'type': '[HEADER]', 'col': 3, 'start': 7, 'size': 3}
+    # Ex: values value = {'type': '[VALUE]', 'col': 3, 'text': '310-329 (20)', 'start': 11, 'size': 3}
+    # sql: {'sel': 5, 'conds': [[3, 0, '310-329 (20)']], 'agg': 0}
+
+    # Check for each header if it is, we the selected column idx in the sql
+    for i in range(len(headers)):
+        # Check if the header's column index matches the selected column index in the SQL
+        if headers[i]["col"] == sql["sel"]:
+            select_idx = i
+            break 
+
+    cond_templates = [] 
+    for col_num, operator_num, value in sql["conds"]:
+        for i in range(len(values)):
+            if values[i]["col"] == col_num:
+                cond_templates.append([i, operator_num]) # look at ex above, values only element has col 3, and conds first value is 3. 
+                break 
+    
+    return select_idx, cond_templates, sql["agg"]
+
+    
 
 
 def run_train(training_questions):
@@ -25,17 +49,17 @@ def run_train(training_questions):
     sql_templates = []
 
     for question_obj in training_questions:
-        question = question_obj["question"]
-        table = question_obj["table"]
         sql = question_obj["sql"]
 
-        masked_question, headers, values = mask_question(question, table)
+        masked_question, headers, values = mask_question(question_obj)
         sql_template = create_sql_template(sql, headers, values)
 
-        masked_questions.append(masked_question)
+        masked_questions.append(" ".join(masked_question))
         sql_templates.append(sql_template)
 
-    tfidf_vectorizer = TfidfVectorizer()
+    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
+
+    return tfidf_vectorizer, tfidf_matrix, sql_templates
 
 
