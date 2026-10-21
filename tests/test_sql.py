@@ -129,6 +129,23 @@ class TestParseSql:
         query = parse_sql(reply, RAPTORS)
         assert query == expected
 
+    @pytest.mark.parametrize("reply, header, expected", [
+        pytest.param("""SELECT MIN("No.") AS lowest FROM table WHERE "Nationality" = 'Canada'""", RAPTORS,
+                     {"sel": 1, "agg": 2, "conds": [[2, 0, "Canada"]]},
+                     id="AS alias after an aggregation"),
+        pytest.param("""SELECT COUNT(*) AS num_players FROM table WHERE "Nationality" = 'Canada'""", RAPTORS,
+                     {"sel": 0, "agg": 3, "conds": [[2, 0, "Canada"]]},
+                     id="AS alias after COUNT(*)"),
+        pytest.param("""SELECT "Capital ( endonym)" FROM table WHERE "Country" = 'Anguilla'""", ["Country", "Capital ( endonym )"],
+                     {"sel": 1, "agg": 0, "conds": [[0, 0, "Anguilla"]]},
+                     id="different spacing in a column name"),
+    ])
+    def test_harmless_syntax_variants_are_accepted(self, reply, header, expected):
+        """a result alias or a spacing slip leaves the meaning unchanged (0 tables have names that differ only by spacing)."""
+
+        query = parse_sql(reply, header)
+        assert query == expected
+
     def test_count_star_uses_first_column(self):
         """COUNT(*) counts rows, the same answer as counting any column, so it maps to column 0."""
 

@@ -75,8 +75,9 @@ def parse_sql(text: str, header: list[str]) -> dict:
 
 
 def _parse_select(text: str, header: list[str]) -> tuple[int, int]:
-    """'COUNT("Player")' -> (aggregation index, column index). A bare column means no aggregation."""
-    match = re.fullmatch(r"(MAX|MIN|COUNT|SUM|AVG)\s*\((.+)\)", text.strip(), flags=re.IGNORECASE)
+    """'COUNT("Player") AS n' -> (aggregation index, column index). A bare column means no aggregation."""
+    text = re.sub(r"\s+AS\s+\w+$", "", text.strip(), flags=re.IGNORECASE)  # a result alias changes nothing
+    match = re.fullmatch(r"(MAX|MIN|COUNT|SUM|AVG)\s*\((.+)\)", text, flags=re.IGNORECASE)
     if match is None:
         return 0, _find_column(text, header)
     inner = match.group(2).strip()
@@ -101,12 +102,17 @@ def _parse_condition(text: str, header: list[str]) -> list:
 
 
 def _find_column(text: str, header: list[str]) -> int:
-    """Match a column reference, quoted or not, to its position in the header, ignoring case."""
-    name = _unquote(text).lower()
-    lowered = [h.lower() for h in header]
-    if name not in lowered:
-        raise ValueError(f"unknown column {name!r}")
-    return lowered.index(name)
+    """Match a column reference, quoted or not, to its position in the header, ignoring case and whitespace."""
+    name = _squash(_unquote(text))
+    squashed = [_squash(h) for h in header]
+    if name not in squashed:
+        raise ValueError(f"unknown column {_unquote(text)!r}")
+    return squashed.index(name)
+
+
+def _squash(name: str) -> str:
+    """Lowercase with all whitespace removed, the way the official lib/query.py compares column names."""
+    return re.sub(r"\s+", "", name).lower()
 
 
 def _unquote(text: str) -> str:
