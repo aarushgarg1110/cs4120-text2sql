@@ -1,8 +1,8 @@
 """Zero-shot or 3-shot LFM2.5 on a fixed subset, scored with the official WikiSQL evaluator.
 
-    uv run python scripts/run_lfm_baseline.py --shots 0
-    uv run python scripts/run_lfm_baseline.py --shots 3
-    uv run python scripts/run_lfm_baseline.py --shots 0 --limit 10   # smoke run, written only to outputs/predictions/
+    uv run python scripts/run_lfm_baseline.py --prompt v1 --shots 0
+    uv run python scripts/run_lfm_baseline.py --prompt v2 --shots 3
+    uv run python scripts/run_lfm_baseline.py --prompt v2 --shots 0 --limit 10   # smoke run, written only to outputs/predictions/
 """
 import argparse
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from text2sql.load_data import connect_questions_to_table
 from text2sql.methods.lfm.predict import MODEL_NAME, generate, load_model, to_prediction
-from text2sql.methods.lfm.prompt import build_messages, pick_shots
+from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages, pick_shots
 from text2sql.subsets import load_subset
 
 REPO = Path(__file__).resolve().parents[1]
@@ -34,6 +34,7 @@ def _official_scores(gold: Path, db: Path, predictions: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="LFM2.5 baseline on a fixed WikiSQL subset")
+    parser.add_argument("--prompt", choices=sorted(SYSTEM_PROMPTS), required=True)
     parser.add_argument("--shots", type=int, choices=[0, 3], required=True)
     parser.add_argument("--subset", type=Path, default=REPO / "data" / "subsets" / "dev500.json")
     parser.add_argument("--limit", type=int, help="only the first N questions: a smoke run, never saved as metrics")
@@ -43,7 +44,7 @@ def main() -> None:
     examples = load_subset(args.subset)[: args.limit]
     split = json.loads(args.subset.read_text())["split"]
     shots = pick_shots(connect_questions_to_table("train")) if args.shots else []
-    conversations = [build_messages(example, shots) for example in examples]
+    conversations = [build_messages(example, shots, prompt=args.prompt) for example in examples]
 
     model, tokenizer = load_model()
     start = time.time()
@@ -51,7 +52,7 @@ def main() -> None:
     seconds = time.time() - start
     lines = [to_prediction(reply, example["table"]["header"]) for reply, example in zip(replies, examples)]
 
-    name = f"lfm_{args.shots}shot_{args.subset.stem}" + (f"_limit{args.limit}" if args.limit else "")
+    name = f"lfm_{args.prompt}_{args.shots}shot_{args.subset.stem}" + (f"_limit{args.limit}" if args.limit else "")
     out = REPO / "outputs" / "predictions"
     gold, predictions = out / f"{name}_gold.jsonl", out / f"{name}.jsonl"
     _write_jsonl(gold, [{key: example[key] for key in ("table_id", "question", "sql")} for example in examples])
@@ -63,7 +64,7 @@ def main() -> None:
     n, unparseable = len(examples), sum("error" in line for line in lines)
     correct = round(scores["ex_accuracy"] * n)
     metrics = {
-        "model": MODEL_NAME, "shots": args.shots, "subset": args.subset.stem, "n": n,
+        "model": MODEL_NAME, "prompt": args.prompt, "shots": args.shots, "subset": args.subset.stem, "n": n,
         "decoding": "greedy", "max_new_tokens": 256, "batch_size": args.batch_size, "device": str(model.device),
         "ex_accuracy": scores["ex_accuracy"], "lf_accuracy": scores["lf_accuracy"],
         "correct": correct, "valid_but_wrong": n - correct - unparseable, "unparseable": unparseable,

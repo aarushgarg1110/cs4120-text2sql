@@ -4,15 +4,25 @@ from collections.abc import Sequence
 
 from text2sql.sql import quote_name, to_sql
 
-SYSTEM_PROMPT = (
+_V1 = (
     "Write one SQLite query that answers the question. Use the table name `table`, put column names in double "
     "quotes and text values in single quotes, and reply with the SQL only."
 )
+SYSTEM_PROMPTS = {
+    "v1": _V1,
+    # v2 adds WikiSQL's limits, aimed at v1's zero-shot parse failures (70 of 94 were unknown columns).
+    "v2": _V1 + (
+        ' The query must fit this pattern: SELECT "column" or AGG("column") FROM table '
+        '[WHERE "column" op value [AND ...]], where AGG is MAX, MIN, COUNT, SUM or AVG and op is =, > or <. '
+        "Select exactly one column, use only the listed column names spelled exactly as written, "
+        "and do not use OR, LIKE, ORDER BY, GROUP BY or LIMIT."
+    ),
+}
 
 
-def build_messages(example: dict, shots: Sequence[dict] = ()) -> list[dict]:
+def build_messages(example: dict, shots: Sequence[dict] = (), prompt: str = "v2") -> list[dict]:
     """[system, (user, assistant) for each solved shot, user]: the conversation LFM2.5's chat template expects."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": SYSTEM_PROMPTS[prompt]}]
     for shot in shots:
         messages.append({"role": "user", "content": _user_content(shot)})
         messages.append({"role": "assistant", "content": to_sql(shot["sql"], shot["table"]["header"])})

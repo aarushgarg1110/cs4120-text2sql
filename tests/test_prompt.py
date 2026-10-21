@@ -1,5 +1,7 @@
 """Tests for methods/lfm/prompt.py: building LFM2.5 chat messages for text-to-SQL."""
-from text2sql.methods.lfm.prompt import SYSTEM_PROMPT, build_messages, pick_shots
+import pytest
+
+from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages, pick_shots
 from text2sql.sql import to_sql
 
 
@@ -29,14 +31,28 @@ SHOTS = [
 
 
 class TestBuildMessages:
-    """build_messages(example, shots=()) -> [system, (user, assistant) for each shot, user]."""
+    """build_messages(example, shots=(), prompt="v2") -> [system, (user, assistant) for each shot, user]."""
 
     def test_zero_shot_is_system_then_user(self):
         """the fixed instructions go in the system message, stated once; the question is the user turn."""
 
         messages = build_messages(RAPTORS)
         assert [m["role"] for m in messages] == ["system", "user"]
-        assert messages[0]["content"] == SYSTEM_PROMPT
+        assert messages[0]["content"] == SYSTEM_PROMPTS["v2"]
+
+    def test_prompt_version_changes_only_the_system_message(self):
+        """v1 vs v2 is a one-variable comparison: same schema, question and shots, different instructions."""
+
+        v1 = build_messages(RAPTORS, shots=SHOTS, prompt="v1")
+        v2 = build_messages(RAPTORS, shots=SHOTS, prompt="v2")
+        assert v2[0]["content"] == SYSTEM_PROMPTS["v2"]
+        assert v2[1:] == v1[1:]
+
+    def test_unknown_prompt_version_raises(self):
+        """a typo in --prompt should stop the run, not fall back to another prompt."""
+
+        with pytest.raises(KeyError):
+            build_messages(RAPTORS, prompt="v3")
 
     def test_columns_listed_in_order_with_types(self):
         """the schema is the menu of columns, quoted the same way to_sql quotes them, with types for numbers."""

@@ -1,5 +1,6 @@
 {
   "model": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "prompt": "v1",
   "shots": 0,
   "subset": "dev500",
   "n": 500,
@@ -12,6 +13,6 @@
   "correct": 233,
   "valid_but_wrong": 173,
   "unparseable": 94,
-  "seconds_total": 83.6,
+  "seconds_total": 83.4,
   "seconds_per_question": 0.167
 }
