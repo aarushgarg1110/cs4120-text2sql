@@ -1,0 +1,51 @@
+import sys
+from pathlib import Path
+from text2sql.load_data import PATH_TO_DATA
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "official_evaluator" / "wikisql"))
+from lib.dbengine import DBEngine
+from lib.query import Query
+
+def grade_one_question(db, question_obj, pred):
+    # similar to existing evaluate.py
+    real_query = Query.from_dict(question_obj["sql"])
+    real_result = db.execute_query(question_obj["table_id"], real_query, lower=True)
+
+    try:
+        predicted_query = Query.from_dict(prediction["query"])
+        predicted_result = db.execute_query(question_obj["table_id"], predicted_query, lower=True)
+
+    except Exception:
+        return False, False
+
+    is_execution_correct = predicted_result == real_result
+    is_exact_match = predicted_query == real_query
+
+    return is_execution_correct, is_exact_match
+
+def shared_scorer(question_objs, predictions, split):
+    if len(question_objs) != len(predictions):
+        raise ValueError("question objects and preds need to match")
+
+    database = DBEngine(PATH_TO_DATA + split + ".db") # dev, test, or train db files
+    num_right_execution_res = 0
+    num_exact_match_res = 0
+
+    for i in range(len(question_objs)):
+        is_execution_correct, is_exact_match = grade_one_question(database, question_objs[i], predictions[i])
+        num_right_execution_res += is_execution_correct
+        num_exact_match_res += is_exact_match
+
+    num_questions = len(question_objs)
+    return {"Right execution accuracy: ": num_right_execution_res / num_questions, "Exact match accuracy: ": num_exact_match_res / num_questions}
+
+def load_predictions(method_preds_path):
+    predictions = []
+    method_preds_file = open(predictions_path)
+
+    for line in method_preds_file:
+        predictions.append(json.loads(line))
+
+    method_preds_file.close()
+
+    return predictions
