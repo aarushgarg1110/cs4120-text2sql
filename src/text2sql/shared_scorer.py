@@ -6,9 +6,6 @@ sys.path.insert(0, str(REPO_ROOT / "official_evaluator" / "wikisql"))
 from lib.dbengine import DBEngine
 from lib.query import Query
 
-
-
-
 def grade_one_question(db, question_obj, pred):
     # similar to existing evaluate.py
     real_query = Query.from_dict(question_obj["sql"])
@@ -25,10 +22,6 @@ def grade_one_question(db, question_obj, pred):
     is_exact_match = predicted_query == real_query
 
     return is_execution_correct, is_exact_match
-    
-    
-
-
 
 def shared_scorer(question_objs, predictions, split):
     if len(question_objs) != len(predictions):
@@ -45,3 +38,14 @@ def shared_scorer(question_objs, predictions, split):
 
     num_questions = len(question_objs)
     return {"Right execution accuracy: ": num_right_execution_res / num_questions, "Exact match accuracy: ": num_exact_match_res / num_questions}
+
+def load_predictions(method_preds_path):
+    predictions = []
+    method_preds_file = open(predictions_path)
+
+    for line in method_preds_file:
+        predictions.append(json.loads(line))
+
+    method_preds_file.close()
+
+    return predictions
