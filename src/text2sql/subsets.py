@@ -5,6 +5,14 @@ from pathlib import Path
 
 from text2sql.load_data import connect_questions_to_table
 
+SEED = 0
+# name -> (split, size). Each subset is a prefix of one seeded shuffle of its split, so train1k ⊂ train5k ⊂ train20k.
+SUBSETS = {
+    "dev500": ("dev", 500),
+    "train1k": ("train", 1000),
+    "train5k": ("train", 5000),
+    "train20k": ("train", 20000),
+}
 
 def make_subset(n_total: int, n: int, seed: int = 0) -> list[int]:
     """n sorted line numbers from range(n_total); with the same seed, a smaller n is always inside a larger one."""
