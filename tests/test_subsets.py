@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 
 from text2sql.load_data import connect_questions_to_table
-from text2sql.subsets import load_subset, make_subset, save_subset
+from text2sql.subsets import SUBSETS, load_subset, make_subset, save_subset
 
 REPO = Path(__file__).resolve().parents[1]
+SUBSETS_DIR = REPO / "data" / "subsets"
 
 
 class TestMakeSubset:
@@ -53,3 +54,25 @@ class TestSaveAndLoadSubset:
         examples = load_subset(path)
         dev = connect_questions_to_table("dev")
         assert examples == [dev[0], dev[2], dev[4]]
+
+
+class TestCommittedSubsets:
+    """data/subsets/<name>.json for each entry in SUBSETS: the shared files every method loads."""
+
+    @pytest.mark.skipif(not (REPO / "data" / "wikisql" / "raw" / "train.jsonl").exists(),
+                        reason="run `uv run python scripts/setup_data.py` first")
+    @pytest.mark.parametrize("name", SUBSETS)
+    def test_file_matches_the_code(self, name):
+        """the committed file is exactly what make_subset gives, so the files and the code can't drift apart."""
+
+        split, n = SUBSETS[name]
+        record = json.loads((SUBSETS_DIR / f"{name}.json").read_text())
+        n_total = len(connect_questions_to_table(split))
+        assert record == {"split": split, "seed": 0, "n": n, "indices": make_subset(n_total, n, seed=0)}
+
+    def test_training_subsets_are_nested(self):
+        """train1k is inside train5k is inside train20k, so the learning curve only ever adds examples."""
+
+        small, medium, large = (set(json.loads((SUBSETS_DIR / f"train{k}k.json").read_text())["indices"])
+                                for k in (1, 5, 20))
+        assert small <= medium <= large
