@@ -66,3 +66,22 @@ def run_train(training_questions):
     return tfidf_vectorizer, tfidf_matrix, sql_templates
 
 
+# pretty much reverse of create_sql_template, slot numbers -> this question's cols and vals
+def fill_sql_template(sql_template, headers, values):
+    select_idx, cond_templates, agg = sql_template
+
+    if select_idx >= len(headers):
+        return None
+
+    filled_conds = []
+    for value_idx, operator_num in cond_templates:
+        if value_idx >= len(values):
+            return None
+
+        matched_value = values[value_idx]
+        filled_conds.append([matched_value["col"], operator_num, matched_value["text"]])
+
+    select_col = headers[select_idx]["col"]
+    return {"sel": select_col, "agg": agg, "conds": filled_conds}
+
+
