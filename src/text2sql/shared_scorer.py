@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 from text2sql.load_data import PATH_TO_DATA
@@ -11,8 +12,11 @@ def grade_one_question(db, question_obj, pred):
     real_query = Query.from_dict(question_obj["sql"])
     real_result = db.execute_query(question_obj["table_id"], real_query, lower=True)
 
+    if "error" in pred:
+        return False, False
+
     try:
-        predicted_query = Query.from_dict(prediction["query"])
+        predicted_query = Query.from_dict(pred["query"])
         predicted_result = db.execute_query(question_obj["table_id"], predicted_query, lower=True)
 
     except Exception:
@@ -37,11 +41,11 @@ def shared_scorer(question_objs, predictions, split):
         num_exact_match_res += is_exact_match
 
     num_questions = len(question_objs)
-    return {"Right execution accuracy: ": num_right_execution_res / num_questions, "Exact match accuracy: ": num_exact_match_res / num_questions}
+    return {"ex_accuracy": num_right_execution_res / num_questions, "lf_accuracy": num_exact_match_res / num_questions}
 
 def load_predictions(method_preds_path):
     predictions = []
-    method_preds_file = open(predictions_path)
+    method_preds_file = open(method_preds_path)
 
     for line in method_preds_file:
         predictions.append(json.loads(line))

@@ -40,7 +40,6 @@ def create_sql_template(sql, headers, values):
     
     return select_idx, cond_templates, sql["agg"]
 
-    
 
 
 def run_train(training_questions):
@@ -52,10 +51,14 @@ def run_train(training_questions):
         sql = question_obj["sql"]
 
         masked_question, headers, values = mask_question(question_obj)
-        sql_template = create_sql_template(sql, headers, values)
+        select_idx, cond_templates, agg = create_sql_template(sql, headers, values)
+        
+        # skip questions whose SQL can't be rebuilt from what we found
+        if select_idx is None or len(cond_templates) != len(sql["conds"]):
+            continue
 
         masked_questions.append(" ".join(masked_question))
-        sql_templates.append(sql_template)
+        sql_templates.append((select_idx, cond_templates, agg))
 
     tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
