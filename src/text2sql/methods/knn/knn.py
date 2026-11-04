@@ -1,4 +1,5 @@
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 from text2sql.methods.knn.mask import mask_question
 
 # Rough plan #2:
@@ -83,5 +84,31 @@ def fill_sql_template(sql_template, headers, values):
 
     select_col = headers[select_idx]["col"]
     return {"sel": select_col, "agg": agg, "conds": filled_conds}
+
+
+
+
+# for each question, fill in the template of its most similar training question (k = 1).
+# returns one {"query": ...} or {"error": ...} per question, in the same order
+def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates):
+    predictions = []
+
+    for question_obj in question_objs:
+        masked_question, headers, values = mask_question(question_obj)
+        question_vector = tfidf_vectorizer.transform([" ".join(masked_question)])
+
+        similarity_scores = cosine_similarity(question_vector, tfidf_matrix)[0]
+        nearest_train_idx = similarity_scores.argmax()
+
+        sql_template = sql_templates[nearest_train_idx]
+
+        filled_query = fill_sql_template(sql_template, headers, values)
+
+        if filled_query is None:
+            predictions.append({"error": "couldn't be filled"})
+        else:
+            predictions.append({"query": filled_query})
+
+    return predictions
 
 
