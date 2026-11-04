@@ -88,7 +88,7 @@ def fill_sql_template(sql_template, headers, values):
 
 
 
-# for each question, fill in the template of its most similar training question (k = 1).
+# for each question, fill in the template of its most similar training question (k = 1)
 # returns one {"query": ...} or {"error": ...} per question, in the same order
 def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates):
     predictions = []

@@ -41,7 +41,7 @@ def shared_scorer(question_objs, predictions, split):
         num_exact_match_res += is_exact_match
 
     num_questions = len(question_objs)
-    return {"ex_accuracy": num_right_execution_res / num_questions, "lf_accuracy": num_exact_match_res / num_questions}
+    return {"execution_accuracy": num_right_execution_res / num_questions, "exact_match_accuracy": num_exact_match_res / num_questions}
 
 def load_predictions(method_preds_path):
     predictions = []
