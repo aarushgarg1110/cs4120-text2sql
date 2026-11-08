@@ -1,0 +1,98 @@
+"""Fine-tune LFM2.5 on WikiSQL with LoRA: training data in TRL's prompt-completion format, and the training run.
+
+Follows Unsloth's LFM2.5 fine-tuning guide (https://unsloth.ai/docs/models/lfm2.5) and its SFT LoRA notebook,
+changed where we measured something better: no gradient checkpointing (it fits), batch 8 without accumulation,
+padding to multiples of 64 without packing, answer-only loss via TRL's prompt-completion format, max_length 640.
+"""
+import os
+import time
+from pathlib import Path
+
+from text2sql.methods.lfm import MODEL_NAME
+from text2sql.methods.lfm.prompt import build_messages
+from text2sql.sql import to_sql
+
+# LoRA adapters: rank 16, scale alpha/r = 1. Unsloth adds them to the attention and MLP layers named here
+# (9.14M parameters) and skips the conv layers' in_proj and out_proj.
+LORA = {"r": 16, "lora_alpha": 16, "lora_dropout": 0, "bias": "none",
+        "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]}
+# One epoch of batch-8 steps at 2e-4, warming up over the first 3%. max_length 640 holds the longest v2 training
+# example (635 tokens); padding to multiples of 64 keeps batch shapes few, so Unsloth doesn't recompile.
+TRAINING = {"per_device_train_batch_size": 8, "learning_rate": 2e-4, "num_train_epochs": 1, "warmup_steps": 0.03,
+            "lr_scheduler_type": "linear", "optim": "adamw_8bit", "max_length": 640, "pad_to_multiple_of": 64,
+            "packing": False, "logging_steps": 10, "seed": 0}
+
+
+def build_training_example(example: dict, prompt: str = "v2") -> dict:
+    """{"prompt": the inference conversation, "completion": the gold SQL}. TRL trains only on the completion.
+
+    :param example: a WikiSQL question with its table attached
+    :param prompt: which system prompt, a key of SYSTEM_PROMPTS
+    :return: {"prompt": [system, user] messages, "completion": [one assistant message holding the gold SQL]}
+    """
+    answer = to_sql(example["sql"], example["table"]["header"])
+    return {"prompt": build_messages(example, prompt=prompt),
+            "completion": [{"role": "assistant", "content": answer}]}
+
+
+def check_lengths(data: list[dict], tokenizer, max_length: int) -> int:
+    """Token count of the longest example; raises if any is longer than max_length, since TRL would cut its answer.
+
+    :param data: examples from build_training_example
+    :param tokenizer: the model's tokenizer; its chat template formats each conversation
+    :param max_length: the longest example TRL keeps whole
+    :return: the longest example's token count
+    :raises ValueError: if any example is longer than max_length
+    """
+    lengths = [len(tokenizer.apply_chat_template(d["prompt"] + d["completion"], tokenize=True,
+                                                 return_dict=True)["input_ids"]) for d in data]
+    too_long = sum(length > max_length for length in lengths)
+    if too_long:
+        raise ValueError(f"{too_long} of {len(lengths)} examples are longer than max_length={max_length}; "
+                         "TRL would cut their answers")
+    return max(lengths)
+
+
+def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2") -> dict:
+    """LoRA-fine-tune LFM2.5 on the examples, save the adapter to out_dir, and return what the run measured.
+
+    :param examples: WikiSQL training questions with their tables attached
+    :param out_dir: the folder the adapter is saved to
+    :param prompt: which system prompt, a key of SYSTEM_PROMPTS
+    :return: the settings and measurements: steps, loss, minutes, peak memory, trainable parameters, loss curve
+    """
+    # Unsloth must be imported before transformers and TRL so its patches apply, and it installs only on NVIDIA
+    # (the `gpu` group), so these imports live here and a Mac can still import this file. Its packing is switched
+    # off first: packed examples would leak into each other through the conv layers.
+    os.environ["UNSLOTH_EXPERIMENTAL_HYBRID_PACKING"] = "0"
+    from unsloth import FastLanguageModel
+    import torch
+    from datasets import Dataset
+    from trl import SFTConfig, SFTTrainer
+
+    # full 16-bit weights, no quantization; then A and B go into the LORA layers and everything else is frozen.
+    model, tokenizer = FastLanguageModel.from_pretrained(MODEL_NAME, max_seq_length=TRAINING["max_length"],
+                                                         load_in_4bit=False, load_in_16bit=True)
+    model = FastLanguageModel.get_peft_model(model, use_gradient_checkpointing=False, random_state=TRAINING["seed"],
+                                             **LORA)
+
+    # questions -> prompt/completion pairs, checked so that no answer gets cut
+    data = [build_training_example(example, prompt=prompt) for example in examples]
+    longest = check_lengths(data, tokenizer, TRAINING["max_length"])
+
+    trainer = SFTTrainer(model=model, processing_class=tokenizer, train_dataset=Dataset.from_list(data),
+                         args=SFTConfig(output_dir=str(out_dir), save_strategy="no", report_to="none", **TRAINING))
+    torch.cuda.reset_peak_memory_stats()
+    start = time.time()
+    result = trainer.train()
+    seconds = time.time() - start
+    # saves only the adapter's A and B weights (plus the tokenizer), not a new copy of the model
+    model.save_pretrained(out_dir)
+    tokenizer.save_pretrained(out_dir)
+    return {"model": MODEL_NAME, "prompt": prompt, "examples": len(examples), "steps": result.global_step,
+            "train_loss": round(result.training_loss, 4), "minutes": round(seconds / 60, 1),
+            "seconds_per_step": round(seconds / result.global_step, 3),
+            "peak_memory_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),
+            "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
+            "longest_example_tokens": longest, "lora": LORA, "training": TRAINING,
+            "loss_curve": [[log["step"], log["loss"]] for log in trainer.state.log_history if "loss" in log]}

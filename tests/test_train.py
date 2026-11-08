@@ -1,0 +1,99 @@
+"""Tests for methods/lfm/train.py: turning WikiSQL examples into LFM2.5 fine-tuning data."""
+import pytest
+from peft import LoraConfig
+from trl import SFTConfig
+
+from text2sql.methods.lfm import MODEL_NAME
+from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages
+from text2sql.methods.lfm.train import LORA, TRAINING, build_training_example, check_lengths
+from text2sql.sql import to_sql
+
+# Dev table 1-10015132-11, the same question test_prompt.py uses.
+RAPTORS = {
+    "question": "What position does the player who played for butler cc (ks) play? ",
+    "sql": {"sel": 3, "agg": 0, "conds": [[5, 0, "Butler CC (KS)"]]},
+    "table_id": "1-10015132-11",
+    "table": {"header": ["Player", "No.", "Nationality", "Position", "Years in Toronto", "School/Club Team"],
+              "types": ["text", "real", "text", "text", "text", "text"], "rows": []},
+}
+
+
+@pytest.fixture(scope="module")
+def tokenizer():
+    transformers = pytest.importorskip("transformers")
+    try:
+        return transformers.AutoTokenizer.from_pretrained(MODEL_NAME)
+    except OSError:
+        pytest.skip("LFM2.5 tokenizer not downloaded")
+
+
+def _ids(tokenizer, messages, **kwargs):
+    """Token ids of a conversation rendered with the model's chat template, the way TRL tokenizes it."""
+    return tokenizer.apply_chat_template(messages, tokenize=True, return_dict=True, **kwargs)["input_ids"]
+
+
+class TestBuildTrainingExample:
+    """build_training_example(example, prompt="v2") -> {"prompt": [system, user], "completion": [assistant]}."""
+
+    def test_prompt_is_the_inference_prompt(self):
+        """training must show the model exactly what it will see when it is evaluated."""
+
+        result = build_training_example(RAPTORS)
+        assert result["prompt"] == build_messages(RAPTORS, prompt="v2")
+
+    def test_completion_is_the_gold_sql(self):
+        """the answer it learns is the gold query, written in the same style as the 3-shot answers."""
+
+        result = build_training_example(RAPTORS)
+        assert result["completion"] == [{"role": "assistant",
+                                          "content": to_sql(RAPTORS["sql"], RAPTORS["table"]["header"])}]
+
+    def test_prompt_version_passes_through(self):
+        """a v1 run trains on the v1 instructions, so prompt versions stay comparable after fine-tuning."""
+
+        result = build_training_example(RAPTORS, prompt="v1")
+        assert result["prompt"][0]["content"] == SYSTEM_PROMPTS["v1"]
+
+    def test_trl_trains_only_the_answer_and_stop_token(self, tokenizer):
+        """TRL masks every token up to where prompt and prompt+completion differ; an exact prefix means it masks
+        exactly the prompt, so the trained part is the SQL plus <|im_end|>."""
+
+        result = build_training_example(RAPTORS)
+        prompt_ids = _ids(tokenizer, result["prompt"], add_generation_prompt=True)
+        full_ids = _ids(tokenizer, result["prompt"] + result["completion"])
+        assert full_ids[: len(prompt_ids)] == prompt_ids
+        trained = tokenizer.decode(full_ids[len(prompt_ids):])
+        assert trained.startswith("SELECT") and "<|im_end|>" in trained
+
+
+class TestCheckLengths:
+    """check_lengths(data, tokenizer, max_length) -> the longest example's token count; raises if any is too long."""
+
+    def test_returns_the_longest_when_all_fit(self, tokenizer):
+        """the count is what TRL will see: prompt plus completion through the chat template."""
+
+        data = [build_training_example(RAPTORS)]
+        expected = len(_ids(tokenizer, data[0]["prompt"] + data[0]["completion"]))
+        assert check_lengths(data, tokenizer, max_length=640) == expected
+
+    def test_refuses_examples_that_would_be_cut(self, tokenizer):
+        """TRL cuts long examples from the end, where the SQL is, so training must stop instead."""
+
+        with pytest.raises(ValueError, match="1 of 1"):
+            check_lengths([build_training_example(RAPTORS)], tokenizer, max_length=10)
+
+
+class TestTrainingSettings:
+    """LORA and TRAINING: the settings every fine-tuning run uses, checked before a GPU session is spent on them."""
+
+    def test_training_settings_build_a_valid_sft_config(self, tmp_path):
+        """a misspelled or removed option (like transformers 5's warmup_ratio) fails here, not on Colab."""
+
+        config = SFTConfig(output_dir=str(tmp_path), **TRAINING)
+        assert (config.max_length, config.pad_to_multiple_of, config.packing, config.warmup_steps) == (640, 64, False, 0.03)
+
+    def test_lora_settings_build_a_valid_lora_config(self):
+        """the adapter settings are ones PEFT accepts: rank 16, scale alpha/r = 1."""
+
+        config = LoraConfig(task_type="CAUSAL_LM", **LORA)
+        assert (config.r, config.lora_alpha) == (16, 16)

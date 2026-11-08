@@ -38,7 +38,7 @@ Every method trains and evaluates on the same questions. Subsets in `data/subset
 
 ```python
 from text2sql.subsets import load_subset
-examples = load_subset("data/subsets/train5k.json")   # each example has its table attached
+examples = load_subset("train5k")   # by name, from any folder; each example has its table attached
 ```
 
 The full training set is `connect_questions_to_table("train")`. To add a subset, add one line to `SUBSETS` in `src/text2sql/subsets.py` and run `uv run python scripts/make_subsets.py`.
