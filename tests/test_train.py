@@ -92,6 +92,11 @@ class TestTrainingSettings:
         config = SFTConfig(output_dir=str(tmp_path), **TRAINING)
         assert (config.max_length, config.pad_to_multiple_of, config.packing, config.warmup_steps) == (640, 64, False, 0.03)
 
+    def test_batch_is_eight_with_accumulation_set_explicitly(self):
+        """accumulation is written out, not left to a default: Unsloth's trainer fills in 2 when it is unset."""
+
+        assert (TRAINING["per_device_train_batch_size"], TRAINING.get("gradient_accumulation_steps")) == (8, 1)
+
     def test_lora_settings_build_a_valid_lora_config(self):
         """the adapter settings are ones PEFT accepts: rank 16, scale alpha/r = 1."""
 

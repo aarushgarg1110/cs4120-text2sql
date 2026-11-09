@@ -18,9 +18,9 @@ LORA = {"r": 16, "lora_alpha": 16, "lora_dropout": 0, "bias": "none",
         "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]}
 # One epoch of batch-8 steps at 2e-4, warming up over the first 3%. max_length 640 holds the longest v2 training
 # example (635 tokens); padding to multiples of 64 keeps batch shapes few, so Unsloth doesn't recompile.
-TRAINING = {"per_device_train_batch_size": 8, "learning_rate": 2e-4, "num_train_epochs": 1, "warmup_steps": 0.03,
-            "lr_scheduler_type": "linear", "optim": "adamw_8bit", "max_length": 640, "pad_to_multiple_of": 64,
-            "packing": False, "logging_steps": 10, "seed": 0}
+TRAINING = {"per_device_train_batch_size": 8, "gradient_accumulation_steps": 1, "learning_rate": 2e-4,
+            "num_train_epochs": 1, "warmup_steps": 0.03, "lr_scheduler_type": "linear", "optim": "adamw_8bit",
+            "max_length": 640, "pad_to_multiple_of": 64, "packing": False, "logging_steps": 10, "seed": 0}
 
 
 def build_training_example(example: dict, prompt: str = "v2") -> dict:
