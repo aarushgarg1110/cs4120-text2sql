@@ -10,6 +10,7 @@
 #    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
 # 4) (Not here, in knn.py more likely) Take that question's associated sql, replace sel: int with which HEADER, same with replacing condition with VALUE
 
+import math
 import spacy
 
 # should get removed from tokens
@@ -98,6 +99,45 @@ def find_values(q_tokens, table, taken_set):
 
                 values.append({"type": "[VALUE]", "col": col, "text": str(cell),
                                "start": start_idx, "size": len(cell_tokens)})
+
+    return values
+
+# Helper for dealing with values appearing in multiple cols. Every col that has a cell
+# made of exactly these words, mapped to that cell's original text
+def find_cols_containing(table, value_tokens):
+    cell_text_by_col = {}
+
+    for row in table["rows"]:
+        for col, cell in enumerate(row):
+
+            # only care abt cell text that appeared first in col 
+            if col not in cell_text_by_col and normalize_tokens(cell) == value_tokens:
+                cell_text_by_col[col] = str(cell)
+
+    return cell_text_by_col
+
+# when a value's text is in several cols, use the col whose name 
+# appears closest to the value in the question
+def pick_where_cols(values, headers, table):
+    for value in values:
+        cell_text_by_col = find_cols_containing(table, normalize_tokens(value["text"]))
+
+        # dont need to choose between 2+
+        if len(cell_text_by_col) < 2:
+            continue
+
+        closest_distance = math.inf
+
+        for header in headers:
+            if header["col"] in cell_text_by_col:
+                distance = abs(header["start"] - value["start"])
+
+                if distance < closest_distance:
+                    closest_distance = distance
+
+                    # update to point at correct header
+                    value["col"] = header["col"]
+                    value["text"] = cell_text_by_col[header["col"]]
 
     return values
 
