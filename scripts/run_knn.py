@@ -6,7 +6,7 @@ from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-METHOD_NAME = "knn_v0"
+METHOD_NAME = "knn_v0_lemmas"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PREDICTIONS_DIR = REPO_ROOT / "outputs" / "predictions"
 METRICS_DIR = REPO_ROOT / "outputs" / "metrics"

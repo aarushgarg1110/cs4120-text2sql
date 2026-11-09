@@ -30,14 +30,18 @@ def lemmatize_word(word):
 
     return lemma_cache[word]
 
-# lowercase and remove punctuation, may change later
+# lowercase, remove punctuation, lemmatize each word
 def normalize_tokens(text):
     text = str(text).lower()
 
     for mark in PUNCTUATION:
         text = text.replace(mark, " ")
 
-    return text.split()
+    lemmatized_words = []
+    for word in text.split():
+        lemmatized_words.append(lemmatize_word(word))
+
+    return lemmatized_words
 
 # make sure the positions of the header/value are not yet taken
 def isnt_taken(taken_set, start_idx, tokens_len):
