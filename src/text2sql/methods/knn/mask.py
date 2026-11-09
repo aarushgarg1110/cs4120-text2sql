@@ -10,8 +10,25 @@
 #    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
 # 4) (Not here, in knn.py more likely) Take that question's associated sql, replace sel: int with which HEADER, same with replacing condition with VALUE
 
+import spacy
+
 # should get removed from tokens
 PUNCTUATION = "?,.!()'\"/:;-"
+
+spacy_model = spacy.load("en_core_web_sm", disable=["parser", "ner"])
+lemma_cache = {}
+
+# lemma form of one word, using cache so each word only sent to spaCy once
+def lemmatize_word(word):
+    if word not in lemma_cache:
+        lemma = ""
+
+        for spacy_token in spacy_model(word):
+            lemma += spacy_token.lemma_
+
+        lemma_cache[word] = lemma.lower()
+
+    return lemma_cache[word]
 
 # lowercase and remove punctuation, may change later
 def normalize_tokens(text):
