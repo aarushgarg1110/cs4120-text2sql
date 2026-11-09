@@ -122,7 +122,7 @@ def pick_where_cols(values, headers, table):
     for value in values:
         cell_text_by_col = find_cols_containing(table, normalize_tokens(value["text"]))
 
-        # dont need to choose between 2+
+        # dont need to choose between 2+ 
         if len(cell_text_by_col) < 2:
             continue
 
@@ -169,6 +169,7 @@ def mask_question(question_obj):
 
     headers, taken_set = find_headers(q_tokens, table_ref)
     values = find_values(q_tokens, table_ref, taken_set)
+    values = pick_where_cols(values, headers, table_ref)
 
     # Because we may encounter header in header list in position 0, 
     # but it really appears in the question in question's position 5, we gotta 
