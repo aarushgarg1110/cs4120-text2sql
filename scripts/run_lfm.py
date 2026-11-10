@@ -3,11 +3,12 @@ official WikiSQL evaluator.
 
     uv run python scripts/run_lfm.py --prompt v2 --shots 0
     uv run python scripts/run_lfm.py --prompt v2 --shots 3 --subset devfull
-    uv run python scripts/run_lfm.py --prompt v2 --shots 0 --adapter adapters/lfm_v2_lora_train5k
+    uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_train5k
 
-Writes outputs/predictions/<name>.jsonl (plus <name>_gold.jsonl and <name>_raw.jsonl) and
-outputs/metrics/<name>.json, where <name> is e.g. lfm_v2_3shot_devfull.
---limit N keeps only the first N questions: a smoke run, written only to outputs/predictions/.
+Writes metrics.json, predictions.jsonl and raw.jsonl to outputs/runs/<model>/<subset>/, e.g.
+outputs/runs/lfm_v2_3shot/devfull/, and the subset's gold queries once to outputs/gold/<subset>.jsonl.
+A run whose metrics.json exists is skipped unless --force is given.
+--limit N keeps only the first N questions: a smoke run, written to outputs/smoke/ and never skipped.
 """
 import argparse
 import json
@@ -17,9 +18,10 @@ import time
 from pathlib import Path
 
 from text2sql.load_data import PATH_TO_DATA, connect_questions_to_table
-from text2sql.methods.lfm import MODEL_NAME
+from text2sql.methods.lfm import MODEL_NAME, log
 from text2sql.methods.lfm.predict import generate, load_model, to_prediction
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages, pick_shots
+from text2sql.outputs import adapter_dir, eval_dir, gold_path
 from text2sql.subsets import SUBSETS, load_subset
 
 REPO = Path(__file__).resolve().parents[1]
@@ -50,16 +52,41 @@ def _official_scores(gold: Path, db: Path, predictions: Path) -> dict:
     return json.loads(result.stdout)
 
 
+def _find_adapter(model: str) -> Path:
+    """The adapter folder of a trained model, looked up by name in outputs/runs/, then outputs/smoke/.
+
+    :param model: e.g. "lfm_v2_lora_train5k", or "lfm_v2_lora_train5k_limit160" for a smoke run's adapter
+    :return: that model's adapter/ folder
+    """
+    for smoke in (False, True):
+        if adapter_dir(model, smoke).is_dir():
+            return adapter_dir(model, smoke)
+    raise SystemExit(f"no adapter named {model!r} in outputs/runs/ or outputs/smoke/")
+
+
 def main() -> None:
     """Run one configuration end to end and save its predictions and metrics."""
     parser = argparse.ArgumentParser(description="LFM2.5, prompted or fine-tuned, on a fixed WikiSQL subset")
     parser.add_argument("--prompt", choices=sorted(SYSTEM_PROMPTS), required=True)
     parser.add_argument("--shots", type=int, choices=[0, 3], required=True)
     parser.add_argument("--subset", choices=sorted(SUBSETS), default="dev500")
-    parser.add_argument("--adapter", type=Path, help="a LoRA adapter folder from scripts/train_lfm.py")
-    parser.add_argument("--limit", type=int, help="only the first N questions: a smoke run, never saved as metrics")
+    parser.add_argument("--adapter", help="a trained model's name, e.g. lfm_v2_lora_train5k, from scripts/train_lfm.py")
+    parser.add_argument("--limit", type=int, help="only the first N questions: a smoke run in outputs/smoke/")
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--force", action="store_true", help="rerun even if this evaluation's metrics.json exists")
     args = parser.parse_args()
+
+    # e.g. lfm_v2_3shot / devfull, or lfm_v2_lora_train5k / devfull; a smoke run: <subset>_limit<N> in outputs/smoke/
+    if args.adapter:
+        name = args.adapter + (f"_{args.shots}shot" if args.shots else "")
+    else:
+        name = f"lfm_{args.prompt}_{args.shots}shot"
+    smoke = bool(args.limit)
+    evaluation = args.subset + (f"_limit{args.limit}" if smoke else "")
+    out = eval_dir(name, evaluation, smoke)
+    if (out / "metrics.json").exists() and not smoke and not args.force:
+        log(f"skip: {name} on {evaluation} is already evaluated ({out / 'metrics.json'})")
+        return
 
     # subset name -> questions -> chat conversations, with 3 solved shots or none
     examples = load_subset(args.subset)[: args.limit]
@@ -67,31 +94,26 @@ def main() -> None:
     conversations = [build_messages(example, shots, prompt=args.prompt) for example in examples]
 
     # conversations -> replies (timed) -> one prediction line per question
-    model, tokenizer = load_model(adapter=args.adapter)
+    model, tokenizer = load_model(adapter=_find_adapter(args.adapter) if args.adapter else None)
     start = time.time()
     replies = generate(model, tokenizer, conversations, batch_size=args.batch_size, max_new_tokens=MAX_NEW_TOKENS)
     seconds = time.time() - start
     lines = [to_prediction(reply, example["table"]["header"]) for reply, example in zip(replies, examples)]
 
-    # e.g. lfm_v2_3shot_devfull, or lfm_v2_lora_train5k_0shot_devfull for an adapter
-    base = args.adapter.name if args.adapter else f"lfm_{args.prompt}"
-    name = f"{base}_{args.shots}shot_{args.subset}" + (f"_limit{args.limit}" if args.limit else "")
-
-    # evaluate.py pairs gold and prediction lines in order, so the subset's gold questions get their own file
-    out = REPO / "outputs" / "predictions"
-    gold, predictions = out / f"{name}_gold.jsonl", out / f"{name}.jsonl"
+    # evaluate.py pairs gold and prediction lines in order; every model's run on this subset shares one gold file
+    gold, predictions = gold_path(evaluation, smoke), out / "predictions.jsonl"
     _write_jsonl(gold, [{key: example[key] for key in ("table_id", "question", "sql")} for example in examples])
     _write_jsonl(predictions, lines)
-    _write_jsonl(out / f"{name}_raw.jsonl", [{"question": example["question"], "reply": reply, **line}
-                                             for example, reply, line in zip(examples, replies, lines)])
+    _write_jsonl(out / "raw.jsonl", [{"question": example["question"], "reply": reply, **line}
+                                     for example, reply, line in zip(examples, replies, lines)])
 
-    # official fractions -> metrics; a smoke run's metrics stay out of the committed outputs/metrics/
+    # official fractions -> metrics.json beside the predictions
     split = SUBSETS[args.subset][0]
     scores = _official_scores(gold, Path(PATH_TO_DATA) / f"{split}.db", predictions)
     n, unparseable = len(examples), sum("error" in line for line in lines)
     correct = round(scores["ex_accuracy"] * n)
     metrics = {
-        "model": MODEL_NAME, "adapter": args.adapter.name if args.adapter else None,
+        "model": MODEL_NAME, "adapter": args.adapter,
         "prompt": args.prompt, "shots": args.shots, "subset": args.subset, "n": n,
         "decoding": "greedy", "max_new_tokens": MAX_NEW_TOKENS, "batch_size": args.batch_size,
         "device": str(model.device),
@@ -99,9 +121,7 @@ def main() -> None:
         "correct": correct, "valid_but_wrong": n - correct - unparseable, "unparseable": unparseable,
         "seconds_total": round(seconds, 1), "seconds_per_question": round(seconds / n, 3),
     }
-    metrics_dir = out if args.limit else REPO / "outputs" / "metrics"
-    metrics_dir.mkdir(parents=True, exist_ok=True)
-    (metrics_dir / f"{name}.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
 
 

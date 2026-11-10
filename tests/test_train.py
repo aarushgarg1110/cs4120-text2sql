@@ -5,7 +5,7 @@ from trl import SFTConfig
 
 from text2sql.methods.lfm import MODEL_NAME
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages
-from text2sql.methods.lfm.train import LORA, TRAINING, build_training_example, check_lengths
+from text2sql.methods.lfm.train import LORA, TRAINING, build_training_example, check_lengths, latest_checkpoint_step
 from text2sql.sql import to_sql
 
 # Dev table 1-10015132-11, the same question test_prompt.py uses.
@@ -102,3 +102,25 @@ class TestTrainingSettings:
 
         config = LoraConfig(task_type="CAUSAL_LM", **LORA)
         assert (config.r, config.lora_alpha) == (16, 16)
+
+
+class TestLatestCheckpointStep:
+    """latest_checkpoint_step(folder) -> the step of the newest checkpoint-<step> folder, or None if there is none."""
+
+    def test_no_folder_means_a_fresh_run(self, tmp_path):
+        """a run that was never cut has no checkpoints folder."""
+
+        assert latest_checkpoint_step(tmp_path / "checkpoints") is None
+
+    def test_empty_folder_means_a_fresh_run(self, tmp_path):
+        """a run cut before its first save has nothing to resume from."""
+
+        (tmp_path / "checkpoints").mkdir()
+        assert latest_checkpoint_step(tmp_path / "checkpoints") is None
+
+    def test_newest_is_by_step_number_not_by_name(self, tmp_path):
+        """checkpoint-1000 is newer than checkpoint-500, although "500" sorts after "1000" as text."""
+
+        for step in (500, 1000):
+            (tmp_path / f"checkpoint-{step}").mkdir()
+        assert latest_checkpoint_step(tmp_path) == 1000
