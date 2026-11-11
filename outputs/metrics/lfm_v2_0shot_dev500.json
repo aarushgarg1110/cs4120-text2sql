@@ -1,0 +1,18 @@
+{
+  "model": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "prompt": "v2",
+  "shots": 0,
+  "subset": "dev500",
+  "n": 500,
+  "decoding": "greedy",
+  "max_new_tokens": 256,
+  "batch_size": 16,
+  "device": "mps:0",
+  "ex_accuracy": 0.462,
+  "lf_accuracy": 0.392,
+  "correct": 231,
+  "valid_but_wrong": 227,
+  "unparseable": 42,
+  "seconds_total": 101.4,
+  "seconds_per_question": 0.203
+}

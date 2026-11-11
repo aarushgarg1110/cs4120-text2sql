@@ -31,3 +31,24 @@ uv sync --group gpu
 ## Data
 
 `data/wikisql/` holds the original [WikiSQL](https://github.com/salesforce/WikiSQL) release (Zhong et al., 2017), licensed under BSD 3-Clause (see `data/wikisql/LICENSE`). We use its official train/dev/test splits.
+
+## Shared subsets and evaluation
+
+Every method trains and evaluates on the same questions. Subsets in `data/subsets/` store line numbers into a split, taken from one seeded shuffle, so `train1k` ⊂ `train5k` ⊂ `train20k`.
+
+```python
+from text2sql.subsets import load_subset
+examples = load_subset("data/subsets/train5k.json")   # each example has its table attached
+```
+
+The full training set is `connect_questions_to_table("train")`. To add a subset, add one line to `SUBSETS` in `src/text2sql/subsets.py` and run `uv run python scripts/make_subsets.py`.
+
+| Set | Use it for |
+|---|---|
+| `dev500` | debugging and quick comparisons |
+| full dev (8,421) | every number in the report: learning curves, decoding, choosing a configuration |
+| test (15,878) | once per method, with its final configuration |
+
+Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
+
+Predictions are one JSON line per question, in subset order: `{"query": {"sel": ..., "agg": ..., "conds": [...]}}`, or `{"error": "..."}` when a method can't produce a query, which counts as wrong. Dataset statistics: `uv run python scripts/data_stats.py` (writes `outputs/data_stats.md`).

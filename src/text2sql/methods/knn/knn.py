@@ -1,0 +1,65 @@
+from sklearn.feature_extraction.text import TfidfVectorizer
+from text2sql.methods.knn.mask import mask_question
+
+# Rough plan #2:
+# 
+# For training:
+# 1) For each train example, take the question, run mask_question 
+# 2) Part 4 in mask.py's rough plan, create the SQL template with the masked positions 
+# 3) Make sure to store the SQL template to the masked question's embedding, so we can retrieve it later
+# 4) Run TF-IDF on the masked questions, store the vectorized form of the masked question with the SQL template
+#
+# For new questions:
+# 1) Take the question, run mask_question
+# 2) Run TF-IDF on the masked question, retrieve the most similar masked question
+# 3) Take the SQL template associated with the most similar masked question, and fill in the masked
+#    positions with the values we extracted from the new question
+# 4) Return the filled-in SQL template as the final answer
+
+def create_sql_template(sql, headers, values):
+    select_idx = None 
+
+    # Ex: headers value = {'type': '[HEADER]', 'col': 5, 'start': 3, 'size': 2}, 
+    #                     {'type': '[HEADER]', 'col': 3, 'start': 7, 'size': 3}
+    # Ex: values value = {'type': '[VALUE]', 'col': 3, 'text': '310-329 (20)', 'start': 11, 'size': 3}
+    # sql: {'sel': 5, 'conds': [[3, 0, '310-329 (20)']], 'agg': 0}
+
+    # Check for each header if it is, we the selected column idx in the sql
+    for i in range(len(headers)):
+        # Check if the header's column index matches the selected column index in the SQL
+        if headers[i]["col"] == sql["sel"]:
+            select_idx = i
+            break 
+
+    cond_templates = [] 
+    for col_num, operator_num, value in sql["conds"]:
+        for i in range(len(values)):
+            if values[i]["col"] == col_num:
+                cond_templates.append([i, operator_num]) # look at ex above, values only element has col 3, and conds first value is 3. 
+                break 
+    
+    return select_idx, cond_templates, sql["agg"]
+
+    
+
+
+def run_train(training_questions):
+    # same idx represents that question's masked form and its associated sql template
+    masked_questions = [] 
+    sql_templates = []
+
+    for question_obj in training_questions:
+        sql = question_obj["sql"]
+
+        masked_question, headers, values = mask_question(question_obj)
+        sql_template = create_sql_template(sql, headers, values)
+
+        masked_questions.append(" ".join(masked_question))
+        sql_templates.append(sql_template)
+
+    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
+    tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
+
+    return tfidf_vectorizer, tfidf_matrix, sql_templates
+
+
