@@ -1,0 +1,9 @@
+{
+  "method": "knn_v0_lemmas",
+  "eval_set": "dev500",
+  "num_questions": 500,
+  "execution_accuracy": 0.568,
+  "exact_match_accuracy": 0.476,
+  "num_errors": 63,
+  "num_train_templates": 37512
+}

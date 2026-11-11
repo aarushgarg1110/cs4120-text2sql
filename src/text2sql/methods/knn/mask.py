@@ -10,17 +10,39 @@
 #    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
 # 4) (Not here, in knn.py more likely) Take that question's associated sql, replace sel: int with which HEADER, same with replacing condition with VALUE
 
+import math
+import spacy
+
 # should get removed from tokens
 PUNCTUATION = "?,.!()'\"/:;-"
 
-# lowercase and remove punctuation, may change later
+spacy_model = spacy.load("en_core_web_sm", disable=["parser", "ner"])
+lemma_cache = {}
+
+# lemma form of one word, using cache so each word only sent to spaCy once
+def lemmatize_word(word):
+    if word not in lemma_cache:
+        lemma = ""
+
+        for spacy_token in spacy_model(word):
+            lemma += spacy_token.lemma_
+
+        lemma_cache[word] = lemma.lower()
+
+    return lemma_cache[word]
+
+# lowercase, remove punctuation, lemmatize each word
 def normalize_tokens(text):
     text = str(text).lower()
 
     for mark in PUNCTUATION:
         text = text.replace(mark, " ")
 
-    return text.split()
+    lemmatized_words = []
+    for word in text.split():
+        lemmatized_words.append(lemmatize_word(word))
+
+    return lemmatized_words
 
 # make sure the positions of the header/value are not yet taken
 def isnt_taken(taken_set, start_idx, tokens_len):
@@ -80,6 +102,45 @@ def find_values(q_tokens, table, taken_set):
 
     return values
 
+# Helper for dealing with values appearing in multiple cols. Every col that has a cell
+# made of exactly these words, mapped to that cell's original text
+def find_cols_containing(table, value_tokens):
+    cell_text_by_col = {}
+
+    for row in table["rows"]:
+        for col, cell in enumerate(row):
+
+            # only care abt cell text that appeared first in col 
+            if col not in cell_text_by_col and normalize_tokens(cell) == value_tokens:
+                cell_text_by_col[col] = str(cell)
+
+    return cell_text_by_col
+
+# when a value's text is in several cols, use the col whose name 
+# appears closest to the value in the question
+def pick_where_cols(values, headers, table):
+    for value in values:
+        cell_text_by_col = find_cols_containing(table, normalize_tokens(value["text"]))
+
+        # dont need to choose between 2+ 
+        if len(cell_text_by_col) < 2:
+            continue
+
+        closest_distance = math.inf
+
+        for header in headers:
+            if header["col"] in cell_text_by_col:
+                distance = abs(header["start"] - value["start"])
+
+                if distance < closest_distance:
+                    closest_distance = distance
+
+                    # update to point at correct header
+                    value["col"] = header["col"]
+                    value["text"] = cell_text_by_col[header["col"]]
+
+    return values
+
 # turn each original question into masked question using extracted headers and values
 def create_masked_question(q_tokens, headers, values):
     q_list = list(q_tokens)
@@ -108,6 +169,7 @@ def mask_question(question_obj):
 
     headers, taken_set = find_headers(q_tokens, table_ref)
     values = find_values(q_tokens, table_ref, taken_set)
+    values = pick_where_cols(values, headers, table_ref)
 
     # Because we may encounter header in header list in position 0, 
     # but it really appears in the question in question's position 5, we gotta 
