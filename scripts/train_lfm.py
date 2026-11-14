@@ -11,10 +11,10 @@ a smoke run, written to outputs/smoke/ and never skipped.
 import argparse
 import json
 
-from text2sql.methods.lfm import log
+from text2sql.methods.lfm import log, log_summary
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS
 from text2sql.methods.lfm.train import train
-from text2sql.outputs import adapter_dir, train_dir
+from text2sql.outputs import OUTPUTS, adapter_dir, train_dir
 from text2sql.subsets import SUBSETS, load_subset
 
 TRAIN_SUBSETS = sorted(name for name, (split, _) in SUBSETS.items() if split == "train")
@@ -42,8 +42,18 @@ def main() -> None:
                **train(examples, adapter, prompt=args.prompt, checkpoint_dir=record / "checkpoints")}
     record.mkdir(parents=True, exist_ok=True)
     (record / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-    # the loss curve goes to the file only; the screen gets the summary
-    print(json.dumps({key: value for key, value in metrics.items() if key != "loss_curve"}, indent=2))
+    # the full record, loss curve included, is in train/metrics.json; the screen gets the summary
+    rows = {
+        "steps": f"{metrics['steps']:,}",
+        "minutes": metrics["minutes"],
+        "train loss": metrics["train_loss"],
+        "peak memory": f"{metrics['peak_memory_gb']} GB",
+        "trainable": f"{metrics['trainable_params']:,}",
+        "saved to": f"{adapter.relative_to(OUTPUTS.parent)}/",
+    }
+    if metrics["resumed_from_step"] is not None:
+        rows["resumed from"] = f"step {metrics['resumed_from_step']:,}"
+    log_summary("done:", rows)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from text2sql.load_data import PATH_TO_DATA, connect_questions_to_table
-from text2sql.methods.lfm import MODEL_NAME, log
+from text2sql.methods.lfm import MODEL_NAME, Progress, format_duration, log, log_summary
 from text2sql.methods.lfm.predict import generate, load_model, to_prediction
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages, pick_shots
 from text2sql.outputs import adapter_dir, eval_dir, gold_path
@@ -92,11 +92,18 @@ def main() -> None:
     examples = load_subset(args.subset)[: args.limit]
     shots = pick_shots(connect_questions_to_table("train")) if args.shots else []
     conversations = [build_messages(example, shots, prompt=args.prompt) for example in examples]
+    log(f"evaluate {name} on {evaluation}: {len(examples):,} questions")
 
-    # conversations -> replies (timed) -> one prediction line per question
+    # conversations -> replies (timed, reported every tenth) -> one prediction line per question
     model, tokenizer = load_model(adapter=_find_adapter(args.adapter) if args.adapter else None)
-    start = time.time()
-    replies = generate(model, tokenizer, conversations, batch_size=args.batch_size, max_new_tokens=MAX_NEW_TOKENS)
+    progress, start = Progress(len(conversations)), time.time()
+
+    def report(done: int, total: int) -> None:
+        if progress.due(done):
+            log(f"answered {done:,}/{total:,}  {format_duration(time.time() - start)}")
+
+    replies = generate(model, tokenizer, conversations, batch_size=args.batch_size, max_new_tokens=MAX_NEW_TOKENS,
+                       on_batch=report)
     seconds = time.time() - start
     lines = [to_prediction(reply, example["table"]["header"]) for reply, example in zip(replies, examples)]
 
@@ -122,7 +129,13 @@ def main() -> None:
         "seconds_total": round(seconds, 1), "seconds_per_question": round(seconds / n, 3),
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-    print(json.dumps(metrics, indent=2))
+    log_summary("done:", {
+        "execution": f"{scores['ex_accuracy']:.1%}",
+        "exact match": f"{scores['lf_accuracy']:.1%}",
+        "unparseable": f"{unparseable:,}",
+        "s/question": metrics["seconds_per_question"],
+        "saved to": f"{out.relative_to(REPO)}/",
+    })
 
 
 if __name__ == "__main__":

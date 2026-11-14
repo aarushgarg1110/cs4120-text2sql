@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from text2sql.methods.lfm import MODEL_NAME
+from text2sql.methods.lfm import MODEL_NAME, Progress, format_duration, log
 from text2sql.methods.lfm.prompt import build_messages
 from text2sql.sql import to_sql
 
@@ -84,7 +84,29 @@ def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", checkpo
     from unsloth import FastLanguageModel
     import torch
     from datasets import Dataset
+    from transformers import TrainerCallback
     from trl import SFTConfig, SFTTrainer
+
+    class Report(TrainerCallback):
+        """A start line, then the loss each time training passes another tenth of its steps.
+
+        :param examples: how many training examples the run has
+        :param resumed_from: the checkpoint step a resumed run restarts from, or None for a fresh run
+        """
+
+        def __init__(self, examples: int, resumed_from: int | None):
+            self.examples, self.resumed_from = examples, resumed_from
+
+        def on_train_begin(self, args, state, control, **kwargs):
+            self.progress, self.start = Progress(state.max_steps), time.time()
+            resuming = f", resuming from step {self.resumed_from:,}" if self.resumed_from else ""
+            log(f"training: {self.examples:,} examples, batch {args.per_device_train_batch_size}, "
+                f"{state.max_steps:,} steps{resuming}")
+
+        def on_log(self, args, state, control, logs=None, **kwargs):
+            if logs and "loss" in logs and self.progress.due(state.global_step):
+                log(f"step {state.global_step:,}/{state.max_steps:,}  loss {float(logs['loss']):.2f}  "
+                    f"{format_duration(time.time() - self.start)}")
 
     # full 16-bit weights, no quantization; then A and B go into the LORA layers and everything else is frozen.
     model, tokenizer = FastLanguageModel.from_pretrained(MODEL_NAME, max_seq_length=TRAINING["max_length"],
@@ -104,7 +126,8 @@ def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", checkpo
                   "save_total_limit": 1}
     resumed_from = latest_checkpoint_step(checkpoint_dir) if checkpoint_dir else None
     trainer = SFTTrainer(model=model, processing_class=tokenizer, train_dataset=Dataset.from_list(data),
-                         args=SFTConfig(report_to="none", **saving, **TRAINING))
+                         args=SFTConfig(report_to="none", **saving, **TRAINING),
+                         callbacks=[Report(len(examples), resumed_from)])
     torch.cuda.reset_peak_memory_stats()
     start = time.time()
     # None, not False, for a fresh run: the trainer treats any value other than None as a checkpoint to load

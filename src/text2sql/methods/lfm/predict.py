@@ -2,6 +2,7 @@
 
 load_model once, generate replies to build_messages conversations, then to_prediction each reply.
 """
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -33,7 +34,8 @@ def load_model(name: str = MODEL_NAME, adapter: str | Path | None = None) -> tup
 
 
 def generate(model: PreTrainedModel, tokenizer: PreTrainedTokenizerBase, conversations: list[list[dict]],
-             batch_size: int = 16, max_new_tokens: int = 256) -> list[str]:
+             batch_size: int = 16, max_new_tokens: int = 256,
+             on_batch: Callable[[int, int], None] | None = None) -> list[str]:
     """Greedy replies to each conversation, in order. Each reply stops at <|im_end|> or max_new_tokens.
 
     :param model: from load_model
@@ -41,6 +43,7 @@ def generate(model: PreTrainedModel, tokenizer: PreTrainedTokenizerBase, convers
     :param conversations: one list of chat messages per question, from build_messages
     :param batch_size: how many conversations generate together
     :param max_new_tokens: the longest reply allowed
+    :param on_batch: called after each batch with (replies so far, total), e.g. to report progress
     :return: one reply per conversation, as text
     """
     replies = []
@@ -55,6 +58,8 @@ def generate(model: PreTrainedModel, tokenizer: PreTrainedTokenizerBase, convers
         # [prompt | reply] -> reply: after left padding, every prompt has the same width
         new_tokens = output[:, inputs["input_ids"].shape[1]:]
         replies.extend(tokenizer.batch_decode(new_tokens, skip_special_tokens=True))
+        if on_batch is not None:
+            on_batch(len(replies), len(conversations))
     return replies
 
 
