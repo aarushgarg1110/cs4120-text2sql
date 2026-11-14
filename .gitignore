@@ -19,5 +19,5 @@ data/wikisql/raw/
 # full logs and --limit smoke runs. Metrics, predictions, raw replies and gold files are committed.
 outputs/runs/*/adapter/
 outputs/runs/*/train/checkpoints/
-outputs/**/run.log
+outputs/logs/
 outputs/smoke/

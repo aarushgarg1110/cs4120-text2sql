@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import torch
+
 from text2sql.load_data import PATH_TO_DATA, connect_questions_to_table
 from text2sql.methods.lfm import MODEL_NAME, Progress, format_duration, log, log_summary
 from text2sql.methods.lfm.predict import generate, load_model, to_prediction
@@ -102,9 +104,13 @@ def main() -> None:
         if progress.due(done):
             log(f"answered {done:,}/{total:,}  {format_duration(time.time() - start)}")
 
+    # peak GPU memory while answering = the loaded model plus generation's working memory (NVIDIA only)
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
     replies = generate(model, tokenizer, conversations, batch_size=args.batch_size, max_new_tokens=MAX_NEW_TOKENS,
                        on_batch=report)
     seconds = time.time() - start
+    peak_gb = round(torch.cuda.max_memory_allocated() / 2**30, 2) if torch.cuda.is_available() else None
     lines = [to_prediction(reply, example["table"]["header"]) for reply, example in zip(replies, examples)]
 
     # evaluate.py pairs gold and prediction lines in order; every model's run on this subset shares one gold file
@@ -127,15 +133,18 @@ def main() -> None:
         "ex_accuracy": scores["ex_accuracy"], "lf_accuracy": scores["lf_accuracy"],
         "correct": correct, "valid_but_wrong": n - correct - unparseable, "unparseable": unparseable,
         "seconds_total": round(seconds, 1), "seconds_per_question": round(seconds / n, 3),
+        "peak_memory_gb": peak_gb,
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-    log_summary("done:", {
+    rows = {
         "execution": f"{scores['ex_accuracy']:.1%}",
         "exact match": f"{scores['lf_accuracy']:.1%}",
         "unparseable": f"{unparseable:,}",
         "s/question": metrics["seconds_per_question"],
-        "saved to": f"{out.relative_to(REPO)}/",
-    })
+    }
+    if peak_gb is not None:
+        rows["peak memory"] = f"{peak_gb} GB"
+    log_summary("done:", {**rows, "saved to": f"{out.relative_to(REPO)}/"})
 
 
 if __name__ == "__main__":
