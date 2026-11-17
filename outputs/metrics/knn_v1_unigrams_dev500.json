@@ -1,0 +1,68 @@
+{
+  "method": "knn_v1_unigrams",
+  "eval_set": "dev500",
+  "num_questions": 500,
+  "execution_accuracy": 0.616,
+  "exact_match_accuracy": 0.54,
+  "num_errors": 35,
+  "num_train_templates": 40591,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 358,
+      "execution_accuracy": 0.6787709497206704,
+      "exact_match_accuracy": 0.6396648044692738
+    },
+    "MIN": {
+      "num_questions": 30,
+      "execution_accuracy": 0.6,
+      "exact_match_accuracy": 0.3
+    },
+    "COUNT": {
+      "num_questions": 42,
+      "execution_accuracy": 0.42857142857142855,
+      "exact_match_accuracy": 0.30952380952380953
+    },
+    "MAX": {
+      "num_questions": 29,
+      "execution_accuracy": 0.41379310344827586,
+      "exact_match_accuracy": 0.2413793103448276
+    },
+    "SUM": {
+      "num_questions": 20,
+      "execution_accuracy": 0.4,
+      "exact_match_accuracy": 0.3
+    },
+    "AVG": {
+      "num_questions": 21,
+      "execution_accuracy": 0.42857142857142855,
+      "exact_match_accuracy": 0.2857142857142857
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 356,
+      "execution_accuracy": 0.6882022471910112,
+      "exact_match_accuracy": 0.6235955056179775
+    },
+    "2": {
+      "num_questions": 115,
+      "execution_accuracy": 0.4782608695652174,
+      "exact_match_accuracy": 0.391304347826087
+    },
+    "0": {
+      "num_questions": 4,
+      "execution_accuracy": 0.5,
+      "exact_match_accuracy": 0.5
+    },
+    "3": {
+      "num_questions": 24,
+      "execution_accuracy": 0.20833333333333334,
+      "exact_match_accuracy": 0.041666666666666664
+    },
+    "4": {
+      "num_questions": 1,
+      "execution_accuracy": 1.0,
+      "exact_match_accuracy": 0.0
+    }
+  }
+}
