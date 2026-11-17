@@ -43,7 +43,7 @@ def create_sql_template(sql, headers, values):
 
 
 
-def run_train(training_questions):
+def run_train(training_questions, ngram_range):
     # same idx represents that question's masked form and its associated sql template
     masked_questions = [] 
     sql_templates = []
@@ -61,7 +61,7 @@ def run_train(training_questions):
         masked_questions.append(" ".join(masked_question))
         sql_templates.append((select_idx, cond_templates, agg))
 
-    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
+    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+", ngram_range=ngram_range)
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
 
     return tfidf_vectorizer, tfidf_matrix, sql_templates

@@ -6,7 +6,8 @@ from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-METHOD_NAME = "knn_v0_lemmas_where"
+METHOD_NAME = "knn_v0_bigrams"
+NGRAM_RANGE = (1, 2) # words AND pairs
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PREDICTIONS_DIR = REPO_ROOT / "outputs" / "predictions"
 METRICS_DIR = REPO_ROOT / "outputs" / "metrics"
@@ -58,7 +59,7 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
 # usage: uv run python scripts/run_knn.py (trains once, then scores dev500 and the full dev set)
 def main():
     training_questions = connect_questions_to_table("train")
-    tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions)
+    tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, NGRAM_RANGE)
 
     dev500_questions = load_subset(REPO_ROOT / "data" / "subsets" / "dev500.json")
     evaluate_and_save("dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
