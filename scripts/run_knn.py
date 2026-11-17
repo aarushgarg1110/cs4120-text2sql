@@ -6,8 +6,9 @@ from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-METHOD_NAME = "knn_v0_bigrams"
+METHOD_NAME = "knn_v1_bigrams"
 NGRAM_RANGE = (1, 2) # words AND pairs
+K = 5 # k = 1 from v0, week 3 changes this to 5
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PREDICTIONS_DIR = REPO_ROOT / "outputs" / "predictions"
 METRICS_DIR = REPO_ROOT / "outputs" / "metrics"
@@ -25,7 +26,7 @@ def write_predictions(predictions, predictions_path):
 
 # predict on set, save preds and scores
 def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates):
-    predictions = run_predict(eval_questions, tfidf_vectorizer, tfidf_matrix, sql_templates)
+    predictions = run_predict(eval_questions, tfidf_vectorizer, tfidf_matrix, sql_templates, K)
 
     write_predictions(predictions, PREDICTIONS_DIR / f"{METHOD_NAME}_{eval_name}.jsonl")
     scores = shared_scorer(eval_questions, predictions, split)
