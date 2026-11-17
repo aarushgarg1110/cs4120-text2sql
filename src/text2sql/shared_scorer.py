@@ -26,6 +26,23 @@ def add_to_tally(tally, query_type, is_execution_correct, is_exact_match):
     tally[query_type]["num_execution_correct"] += is_execution_correct
     tally[query_type]["num_exact_match"] += is_exact_match
 
+
+# Turn each group counts into accuracies 
+def calc_accuracies_from_tally(tally_by_query_type):
+    accuracies_by_query_type = {}
+
+    for query_type in tally_by_query_type:
+        counts_for_query_type = tally_by_query_type[query_type]
+        num_questions_of_type = counts_for_query_type["num_questions"]
+
+        accuracies_by_query_type[query_type] = {
+            "num_questions": num_questions_of_type,
+            "execution_accuracy": counts_for_query_type["num_execution_correct"] / num_questions_of_type,
+            "exact_match_accuracy": counts_for_query_type["num_exact_match"] / num_questions_of_type,
+        }
+
+    return accuracies_by_query_type
+
 def grade_one_question(db, question_obj, pred):
     # similar to existing evaluate.py
     real_query = Query.from_dict(question_obj["sql"])
@@ -53,6 +70,8 @@ def shared_scorer(question_objs, predictions, split):
     database = DBEngine(PATH_TO_DATA + split + ".db") # dev, test, or train db files
     num_right_execution_res = 0
     num_exact_match_res = 0
+
+    # week 3, scoring on added groupings
     group_by_aggregation = {}
     group_by_condition_counts = {}
 
@@ -61,8 +80,17 @@ def shared_scorer(question_objs, predictions, split):
         num_right_execution_res += is_execution_correct
         num_exact_match_res += is_exact_match
 
+        aggregation, num_conditions = get_query_type(question_objs[i]["sql"])                   
+        add_to_tally(group_by_aggregation, aggregation, is_execution_correct, is_exact_match)
+        add_to_tally(group_by_condition_counts, num_conditions, is_execution_correct, is_exact_match)
+
     num_questions = len(question_objs)
-    return {"execution_accuracy": num_right_execution_res / num_questions, "exact_match_accuracy": num_exact_match_res / num_questions}
+    return {
+        "execution_accuracy": num_right_execution_res / num_questions,
+        "exact_match_accuracy": num_exact_match_res / num_questions,
+        "accuracy_by_aggregation": calc_accuracies_from_tally(group_by_aggregation),
+        "accuracy_by_num_conditions": calc_accuracies_from_tally(group_by_condition_counts),
+        }
 
 def load_predictions(method_preds_path):
     predictions = []
