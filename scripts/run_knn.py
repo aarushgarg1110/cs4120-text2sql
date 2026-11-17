@@ -42,6 +42,8 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
         "exact_match_accuracy": round(scores["exact_match_accuracy"], 4),
         "num_errors": num_errors,
         "num_train_templates": len(sql_templates),
+        "accuracy_by_aggregation": scores["accuracy_by_aggregation"],
+        "accuracy_by_num_conditions": scores["accuracy_by_num_conditions"],
     }
 
     metrics_file = open(METRICS_DIR / f"{METHOD_NAME}_{eval_name}.json", "w")
