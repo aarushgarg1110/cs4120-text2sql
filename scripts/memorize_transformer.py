@@ -1,6 +1,7 @@
 import argparse
 import random
 import time
+from turtle import back
 
 import torch
 from torch.nn.utils.rnn import pad_sequence
@@ -10,32 +11,43 @@ from text2sql.methods.seq2seq.LSTM_data_prep import (KEYWORDS, NUM_KEYWORDS, bui
 from text2sql.methods.seq2seq.transformer import TransformerSeq2Seq
 from text2sql.subsets import load_subset
 
-# can transformer memorize train1k
+# can transformer memorize train 1k
 
+# commands
 #uv run python scripts/memorize_transformer.py             random embeddings
-# uv run python scripts/memorize_transformer.py --glove    needs data/glove/glove.6B.300d.txt
+# uv run python scripts/memorize_transformer.py --glove    need data/glove/glove.6B.300d.txt
 EOS = KEYWORDS.index("<eos>")
 SOS = KEYWORDS.index("<sos>")
 
 
 def make_training_batch(examples):
-    """make_batch plus padded targets. Padding with 0 is safe: 0 is <pad>, which is never a real target.
-    (Once "targets" is added to the shared make_batch, this function can go.)"""
+    """
+    make_batch plus padded targets
+    Padding with 0 is safe: 0 is <pad>, which is never a real target.
+    
+    """
     batch = make_batch(examples)
     batch["targets"] = pad_sequence([torch.tensor(e["targets"]) for e in examples], batch_first=True)
     return batch
 
 
 def sequence_loss(probabilities, targets):
-    """Cross-entropy on the mixed write/copy probabilities, ignoring padded target positions."""
+    """
+    cross entropy on the mixed write and copy probabilities
+    ignoring padded target positions
+    """
     log_probabilities = torch.log(probabilities.clamp_min(1e-9))
     return torch.nn.functional.nll_loss(log_probabilities.transpose(1, 2), targets, ignore_index=0)
 
 
 @torch.no_grad()
 def greedy_decode(model, batch, max_steps=60):
-    """Generate output indices one step at a time. A predicted index k < NUM_KEYWORDS feeds keyword k
-    back in (keywords come first in the vocab, so its id is k); a copy index feeds the copied input token's id."""
+    """
+    output indices
+    A predicted index k < NUM_KEYWORDS feeds keyword k
+    back in (keywords come first in the vocab)
+    copy index feeds the copied input token's id.
+    """
     input_ids = batch["input_ids"]
     memory, source_padding = model.encode(input_ids)
     batch_size = input_ids.size(0)
@@ -83,13 +95,13 @@ def main():
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
-    # same vocab convention as the LSTM: built from the full training set
+    # built from full training set
     vocab = build_vocab(connect_questions_to_table("train"))
     examples = make_examples(load_subset(args.subset), vocab)
     print(f"vocab {len(vocab)}, {len(examples)} training examples")
 
     glove = make_glove_matrix(vocab) if args.glove else None
-    # no dropout: this run only checks that the model can fit the training data
+    # no dropout, only checks that the model can fit the training data
     model = TransformerSeq2Seq(vocab_size=len(vocab), glove_matrix=glove, dropout=0.0)
     print(f"parameters: {sum(p.numel() for p in model.parameters()):,}")
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)

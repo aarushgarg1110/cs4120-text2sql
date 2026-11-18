@@ -3,17 +3,16 @@ import math
 import torch
 import torch.nn as nn
 
-# Use the shared keyword list so the output space matches the LSTM exactly
 from text2sql.methods.seq2seq.LSTM_data_prep import NUM_KEYWORDS
 
-# Based on https://docs.pytorch.org/docs/2.14/generated/torch.nn.Transformer.html
-# and The Annotated Transformer (sinusoidal positional encoding, padding + look-ahead masks).
+# https://docs.pytorch.org/docs/2.14/generated/torch.nn.Transformer.html
+# and The Annotated Transformer: sinusoidal positional encoding, padding + look-ahead masks
 
 
 def sinusoidal_encoding(max_len, d_model):
     """
     Sine and cosine positional encodings of shape (max_len, d_model):
-    even dimensions use sin, odd dimensions use cos, each at a different frequency.
+    even dimensions sin, odd dimensions cos
     """
     position = torch.arange(max_len).unsqueeze(1).float()
     dimensions = torch.arange(0, d_model, 2).float()
@@ -27,26 +26,21 @@ def sinusoidal_encoding(max_len, d_model):
 
 class TransformerSeq2Seq(nn.Module):
     """
-    Transformer encoder-decoder for text-to-SQL with a copy mechanism.
+    Transformer encoder-decoder for text-to-SQL with copy mechanism.
 
     The encoder reads the question followed by "<col> column name" for every column.
-    At each step the decoder either writes one of the NUM_KEYWORDS SQL keywords or copies a
-    token from the input (a column-name word or a WHERE value word).
-
-    The output has the same format as the LSTM, so loss, decoding and evaluation can be shared:
-    probabilities of shape (batch, target_len, NUM_KEYWORDS + source_len), where index k < NUM_KEYWORDS
-    means "write keyword k" and index NUM_KEYWORDS + i means "copy input token i".
-
+    decoder either writes one of the NUM_KEYWORDS SQL keywords or copies a
+    token from the input (a column name or a WHERE value word)
     Args:
         vocab_size (int): size of the vocabulary (ignored when glove_matrix is given)
-        glove_matrix (torch.Tensor): (vocab_size, 300) GloVe matrix from make_glove_matrix, or None for random
+        glove_matrix (torch.Tensor): (vocab_size, 300) glove matrix from make_glove_matrix, or none for random
         embedding_dim (int): size of the token embeddings (300 for GloVe)
         d_model (int): hidden size of the transformer
-        nhead (int): number of attention heads
-        num_layers (int): number of encoder layers and of decoder layers
-        dim_feedforward (int): hidden size of each feed-forward block
-        dropout (float): dropout rate
-        max_len (int): longest sequence the positional encoding supports (longest train input is 189 tokens)
+        nhead (int): num of attention heads
+        num_layers (int): num of encoder layers and decoder layers
+        dim_feedforward (int): hidden size of each feed forward block
+        dropout (float): dropout
+        max_len (int): longest sequence supported
         pad_id (int): id of <pad> in the vocabulary
     """
 
@@ -56,14 +50,14 @@ class TransformerSeq2Seq(nn.Module):
         self.d_model = d_model
         self.pad_id = pad_id
 
-        # token embeddings, shared by encoder and decoder (both read words from the same vocab)
+        # token embeddings for encoder and decoder, glove or random
         if glove_matrix is not None:
             self.token_embedding = nn.Embedding.from_pretrained(glove_matrix, freeze=False, padding_idx=pad_id)
             embedding_dim = glove_matrix.size(1)
         else:
             self.token_embedding = nn.Embedding(vocab_size, embedding_dim, padding_idx=pad_id)
 
-        # project GloVe's 300 dimensions down to the transformer's width
+        # project 300 to the transformer width
         self.projection = nn.Linear(embedding_dim, d_model)
         self.register_buffer("positional", sinusoidal_encoding(max_len, d_model), persistent=False)
         self.dropout = nn.Dropout(dropout)
@@ -73,12 +67,14 @@ class TransformerSeq2Seq(nn.Module):
                                           dim_feedforward=dim_feedforward, dropout=dropout, batch_first=True)
 
         self.keyword_layer = nn.Linear(d_model, NUM_KEYWORDS)  # score for each keyword
-        self.copy_query = nn.Linear(d_model, d_model)          # decoder state -> query over encoder outputs
+        self.copy_query = nn.Linear(d_model, d_model)          
         self.write_flag_layer = nn.Linear(2 * d_model, 1)      # write a keyword (1) or copy from input (0)
 
     def embed(self, ids):
         """
-        Token ids (batch, len) -> projected embeddings + positional encoding (batch, len, d_model)
+        Token ids (batch, len)
+        
+        projected embeddings + positional encoding (batch, len, d_model)
         """
         length = ids.size(1)
         if length > self.positional.size(0):
@@ -88,7 +84,8 @@ class TransformerSeq2Seq(nn.Module):
 
     def encode(self, input_ids):
         """
-        Run encoder once. Returns the encoder outputs and  input padding mask
+        Run encoder once
+        Returns the outputs and  input padding mask
         """
         source_padding = input_ids.eq(self.pad_id)  # True where the input is padding
         memory = self.transformer.encoder(self.embed(input_ids), src_key_padding_mask=source_padding)
@@ -96,11 +93,11 @@ class TransformerSeq2Seq(nn.Module):
 
     def decode(self, memory, source_padding, decoder_inputs):
         """
-        Run the decoder over decoder_inputs (teacher forcing, or the tokens generated so far)
-        and return probabilities of shape (batch, target_len, NUM_KEYWORDS + source_len)
+        Run decoder over decoder_inputs 
+        return probabilities of shape (batch, target_len, NUM_KEYWORDS + source_len)
         """
         target_len = decoder_inputs.size(1)
-        # look-ahead mask: position t may only attend to positions <= t (True = blocked)
+        # look ahead mask. position t may only attend to positions <= t
         look_ahead = torch.triu(torch.ones(target_len, target_len, dtype=torch.bool,
                                            device=decoder_inputs.device), diagonal=1)
         target_padding = decoder_inputs.eq(self.pad_id)
@@ -110,16 +107,15 @@ class TransformerSeq2Seq(nn.Module):
                                           tgt_key_padding_mask=target_padding,
                                           memory_key_padding_mask=source_padding)
 
-        # write head: distribution over the SQL keywords
+        # write head
         keyword_probability = torch.softmax(self.keyword_layer(output), dim=-1)
 
-        # copy head: scaled dot-product attention of each decoder state over the encoder outputs
-        copy_scores = self.copy_query(output) @ memory.transpose(1, 2) / math.sqrt(self.d_model)
+        # copy head
+        copy_scores = torch.matmul(self.copy_query(output), memory.transpose(1, 2)) / math.sqrt(self.d_model)
         copy_scores = copy_scores.masked_fill(source_padding.unsqueeze(1), float("-inf"))
         copy_probability = torch.softmax(copy_scores, dim=-1)
 
-        # gate between writing and copying, from the decoder state and what it is attending to
-        copy_context = copy_probability @ memory
+        copy_context = torch.matmul(copy_probability, memory)
         write_probability = torch.sigmoid(self.write_flag_layer(torch.cat([output, copy_context], dim=-1)))
 
         return torch.cat([write_probability * keyword_probability,
@@ -127,7 +123,7 @@ class TransformerSeq2Seq(nn.Module):
 
     def forward(self, batch):
         """
-        Takes same batch dict as the LSTM (from make_batch) and returns the same probability tensor.
+        Takes batch dict from make_batch and return probability tensor
         """
         memory, source_padding = self.encode(batch["input_ids"])
         return self.decode(memory, source_padding, batch["decoder_inputs"])
