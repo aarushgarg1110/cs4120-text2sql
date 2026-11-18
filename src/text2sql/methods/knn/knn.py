@@ -1,4 +1,5 @@
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 from text2sql.methods.knn.mask import mask_question
 
 # Rough plan #2:
@@ -40,7 +41,6 @@ def create_sql_template(sql, headers, values):
     
     return select_idx, cond_templates, sql["agg"]
 
-    
 
 
 def run_train(training_questions):
@@ -52,14 +52,63 @@ def run_train(training_questions):
         sql = question_obj["sql"]
 
         masked_question, headers, values = mask_question(question_obj)
-        sql_template = create_sql_template(sql, headers, values)
+        select_idx, cond_templates, agg = create_sql_template(sql, headers, values)
+        
+        # skip questions whose SQL can't be rebuilt from what we found
+        if select_idx is None or len(cond_templates) != len(sql["conds"]):
+            continue
 
         masked_questions.append(" ".join(masked_question))
-        sql_templates.append(sql_template)
+        sql_templates.append((select_idx, cond_templates, agg))
 
     tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
 
     return tfidf_vectorizer, tfidf_matrix, sql_templates
+
+
+# pretty much reverse of create_sql_template, slot numbers -> this question's cols and vals
+def fill_sql_template(sql_template, headers, values):
+    select_idx, cond_templates, agg = sql_template
+
+    if select_idx >= len(headers):
+        return None
+
+    filled_conds = []
+    for value_idx, operator_num in cond_templates:
+        if value_idx >= len(values):
+            return None
+
+        matched_value = values[value_idx]
+        filled_conds.append([matched_value["col"], operator_num, matched_value["text"]])
+
+    select_col = headers[select_idx]["col"]
+    return {"sel": select_col, "agg": agg, "conds": filled_conds}
+
+
+
+
+# for each question, fill in the template of its most similar training question (k = 1)
+# returns one {"query": ...} or {"error": ...} per question, in the same order
+def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates):
+    predictions = []
+
+    for question_obj in question_objs:
+        masked_question, headers, values = mask_question(question_obj)
+        question_vector = tfidf_vectorizer.transform([" ".join(masked_question)])
+
+        similarity_scores = cosine_similarity(question_vector, tfidf_matrix)[0]
+        nearest_train_idx = similarity_scores.argmax()
+
+        sql_template = sql_templates[nearest_train_idx]
+
+        filled_query = fill_sql_template(sql_template, headers, values)
+
+        if filled_query is None:
+            predictions.append({"error": "couldn't be filled"})
+        else:
+            predictions.append({"query": filled_query})
+
+    return predictions
 
 
