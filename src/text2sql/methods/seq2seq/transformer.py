@@ -6,7 +6,9 @@ import torch.nn as nn
 from text2sql.methods.seq2seq.LSTM_data_prep import NUM_KEYWORDS
 
 # https://docs.pytorch.org/docs/2.14/generated/torch.nn.Transformer.html
-# and The Annotated Transformer: sinusoidal positional encoding, padding + look-ahead masks
+# and The Annotated Transformer: sinusoidal positional encoding, padding + look-ahead masks, warmup
+
+COPY_MODES = ["pointer", "cross_attention"]
 
 
 def sinusoidal_encoding(max_len, d_model):
@@ -24,6 +26,39 @@ def sinusoidal_encoding(max_len, d_model):
     return encoding
 
 
+def warmup_schedule(optimizer, d_model, warmup_steps=4000):
+    """
+    learning rate warmup
+    the rate rises linearly for warmup_steps, then decays with 1/sqrt(step).
+
+    call scheduler.step() after every optimizer.step()
+
+    """
+    def rate(step):
+        step = max(step, 1)  # LambdaLR starts at step 0
+        return d_model ** -0.5 * min(step ** -0.5, step * warmup_steps ** -1.5)
+
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, rate)
+
+
+class CopyAttentionDecoderLayer(nn.TransformerDecoderLayer):
+
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # no dropout on these weights, theyre a probability distribution over input positions
+        self.multihead_attn.dropout = 0.0
+        self.cross_attention = None
+
+    def _mha_block(self, x, mem, attn_mask, key_padding_mask, is_causal=False):
+        x, self.cross_attention = self.multihead_attn(x, mem, mem,
+                                                      attn_mask=attn_mask,
+                                                      key_padding_mask=key_padding_mask,
+                                                      is_causal=is_causal,
+                                                      need_weights=True, average_attn_weights=True)
+        return self.dropout2(x)
+
+
 class TransformerSeq2Seq(nn.Module):
     """
     Transformer encoder-decoder for text-to-SQL with copy mechanism.
@@ -36,44 +71,73 @@ class TransformerSeq2Seq(nn.Module):
         glove_matrix (torch.Tensor): (vocab_size, 300) glove matrix from make_glove_matrix, or none for random
         embedding_dim (int): size of the token embeddings (300 for GloVe)
         d_model (int): hidden size of the transformer
-        nhead (int): num of attention heads
+        nhead (int): num of attention heads (must divide d_model)
         num_layers (int): num of encoder layers and decoder layers
         dim_feedforward (int): hidden size of each feed forward block
         dropout (float): dropout
         max_len (int): longest sequence supported
         pad_id (int): id of <pad> in the vocabulary
+        freeze_embeddings (bool): keep glove vectors fixed during training
+        use_projection (bool): project embeddings to d_model with a linear layer
+        copy_mode (str): 
+            pointer = separate attention head picks the input token to copy
+            cross_attention = copy with the last decoder layer's own attention over input
     """
 
     def __init__(self, vocab_size=None, glove_matrix=None, embedding_dim=300, d_model=256, nhead=8,
-                 num_layers=2, dim_feedforward=1024, dropout=0.1, max_len=256, pad_id=0):
+                 num_layers=2, dim_feedforward=1024, dropout=0.1, max_len=256, pad_id=0,
+                 freeze_embeddings=False, use_projection=True, copy_mode="pointer"):
         super().__init__()
+        if copy_mode not in COPY_MODES:
+            raise ValueError(f"copy_mode must be one of {COPY_MODES}, got {copy_mode!r}")
+        if d_model % nhead != 0:
+            raise ValueError(f"nhead={nhead} must divide d_model={d_model}")
+
         self.d_model = d_model
         self.pad_id = pad_id
+        self.copy_mode = copy_mode
 
         # token embeddings for encoder and decoder, glove or random
         if glove_matrix is not None:
-            self.token_embedding = nn.Embedding.from_pretrained(glove_matrix, freeze=False, padding_idx=pad_id)
+            self.token_embedding = nn.Embedding.from_pretrained(glove_matrix, freeze=freeze_embeddings,
+                                                                padding_idx=pad_id)
             embedding_dim = glove_matrix.size(1)
         else:
             self.token_embedding = nn.Embedding(vocab_size, embedding_dim, padding_idx=pad_id)
+            self.token_embedding.weight.requires_grad = not freeze_embeddings
 
-        # project 300 to the transformer width
-        self.projection = nn.Linear(embedding_dim, d_model)
+        # project 300 to the transformer width, or feed the embeddings in as they are
+        if use_projection:
+            self.projection = nn.Linear(embedding_dim, d_model)
+        elif embedding_dim == d_model:
+            self.projection = nn.Identity()
+        else:
+            raise ValueError(f"use_projection=False needs d_model == embedding_dim ({embedding_dim}), got {d_model}")
+
         self.register_buffer("positional", sinusoidal_encoding(max_len, d_model), persistent=False)
         self.dropout = nn.Dropout(dropout)
 
+        # cross_attention copying
+        custom_decoder = None
+        if copy_mode == "cross_attention":
+            layer = CopyAttentionDecoderLayer(d_model=d_model, nhead=nhead, dim_feedforward=dim_feedforward,
+                                              dropout=dropout, batch_first=True)
+            custom_decoder = nn.TransformerDecoder(layer, num_layers=num_layers, norm=nn.LayerNorm(d_model))
+
         self.transformer = nn.Transformer(d_model=d_model, nhead=nhead,
                                           num_encoder_layers=num_layers, num_decoder_layers=num_layers,
-                                          dim_feedforward=dim_feedforward, dropout=dropout, batch_first=True)
+                                          dim_feedforward=dim_feedforward, dropout=dropout, batch_first=True,
+                                          custom_decoder=custom_decoder)
 
         self.keyword_layer = nn.Linear(d_model, NUM_KEYWORDS)  # score for each keyword
-        self.copy_query = nn.Linear(d_model, d_model)          
+        if copy_mode == "pointer":
+            self.copy_query = nn.Linear(d_model, d_model)
         self.write_flag_layer = nn.Linear(2 * d_model, 1)      # write a keyword (1) or copy from input (0)
 
     def embed(self, ids):
         """
         Token ids (batch, len)
-        
+
         projected embeddings + positional encoding (batch, len, d_model)
         """
         length = ids.size(1)
@@ -93,7 +157,7 @@ class TransformerSeq2Seq(nn.Module):
 
     def decode(self, memory, source_padding, decoder_inputs):
         """
-        Run decoder over decoder_inputs 
+        Run decoder over decoder_inputs
         return probabilities of shape (batch, target_len, NUM_KEYWORDS + source_len)
         """
         target_len = decoder_inputs.size(1)
@@ -111,9 +175,13 @@ class TransformerSeq2Seq(nn.Module):
         keyword_probability = torch.softmax(self.keyword_layer(output), dim=-1)
 
         # copy head
-        copy_scores = torch.matmul(self.copy_query(output), memory.transpose(1, 2)) / math.sqrt(self.d_model)
-        copy_scores = copy_scores.masked_fill(source_padding.unsqueeze(1), float("-inf"))
-        copy_probability = torch.softmax(copy_scores, dim=-1)
+        if self.copy_mode == "pointer":
+            copy_scores = torch.matmul(self.copy_query(output), memory.transpose(1, 2)) / math.sqrt(self.d_model)
+            copy_scores = copy_scores.masked_fill(source_padding.unsqueeze(1), float("-inf"))
+            copy_probability = torch.softmax(copy_scores, dim=-1)
+        else:
+            
+            copy_probability = self.transformer.decoder.layers[-1].cross_attention
 
         copy_context = torch.matmul(copy_probability, memory)
         write_probability = torch.sigmoid(self.write_flag_layer(torch.cat([output, copy_context], dim=-1)))
