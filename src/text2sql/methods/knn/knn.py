@@ -43,7 +43,7 @@ def create_sql_template(sql, headers, values):
 
 
 
-def run_train(training_questions):
+def run_train(training_questions, ngram_range):
     # same idx represents that question's masked form and its associated sql template
     masked_questions = [] 
     sql_templates = []
@@ -61,7 +61,7 @@ def run_train(training_questions):
         masked_questions.append(" ".join(masked_question))
         sql_templates.append((select_idx, cond_templates, agg))
 
-    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+")
+    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+", ngram_range=ngram_range)
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
 
     return tfidf_vectorizer, tfidf_matrix, sql_templates
@@ -86,11 +86,27 @@ def fill_sql_template(sql_template, headers, values):
     return {"sel": select_col, "agg": agg, "conds": filled_conds}
 
 
+# fill the templates of the k nearest training questions 
+# then return the most common resulting query (=> the vote)
+def vote_on_k_templates(nearest_train_indices, sql_templates, headers, values):
+    candidate_queries = []
+
+    for train_idx in nearest_train_indices:
+        filled_query = fill_sql_template(sql_templates[train_idx], headers, values)
+
+        if filled_query is not None:
+            candidate_queries.append(filled_query)
+
+    if len(candidate_queries) == 0:
+        return None
+
+    return max(candidate_queries, key=candidate_queries.count)
 
 
-# for each question, fill in the template of its most similar training question (k = 1)
+
+# for each question, fill the templates of its k most similar training questions and keep only the most common query
 # returns one {"query": ...} or {"error": ...} per question, in the same order
-def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates):
+def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates, k):
     predictions = []
 
     for question_obj in question_objs:
@@ -98,11 +114,8 @@ def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates):
         question_vector = tfidf_vectorizer.transform([" ".join(masked_question)])
 
         similarity_scores = cosine_similarity(question_vector, tfidf_matrix)[0]
-        nearest_train_idx = similarity_scores.argmax()
-
-        sql_template = sql_templates[nearest_train_idx]
-
-        filled_query = fill_sql_template(sql_template, headers, values)
+        nearest_train_indices = (-similarity_scores).argsort(kind="stable")[:k] # k best
+        filled_query = vote_on_k_templates(nearest_train_indices, sql_templates, headers, values)
 
         if filled_query is None:
             predictions.append({"error": "couldn't be filled"})
