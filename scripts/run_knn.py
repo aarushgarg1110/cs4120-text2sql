@@ -62,7 +62,7 @@ def main():
     training_questions = connect_questions_to_table("train")
     tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, NGRAM_RANGE)
 
-    dev500_questions = load_subset(REPO_ROOT / "data" / "subsets" / "dev500.json")
+    dev500_questions = load_subset("dev500")
     evaluate_and_save("dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
 
     full_dev_questions = connect_questions_to_table("dev")
