@@ -1,0 +1,94 @@
+{
+  "subset": "train1k",
+  "model": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "prompt": "v2",
+  "examples": 1000,
+  "steps": 125,
+  "resumed_from_step": null,
+  "train_loss": 0.1529,
+  "minutes": 2.5,
+  "seconds_per_step": 1.201,
+  "peak_memory_gb": 3.38,
+  "trainable_params": 9142272,
+  "longest_example_tokens": 406,
+  "lora": {
+    "r": 16,
+    "lora_alpha": 16,
+    "lora_dropout": 0,
+    "bias": "none",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "out_proj",
+      "in_proj",
+      "w1",
+      "w2",
+      "w3"
+    ]
+  },
+  "training": {
+    "per_device_train_batch_size": 8,
+    "gradient_accumulation_steps": 1,
+    "learning_rate": 0.0002,
+    "num_train_epochs": 1,
+    "warmup_steps": 0.03,
+    "lr_scheduler_type": "linear",
+    "optim": "adamw_8bit",
+    "max_length": 640,
+    "pad_to_multiple_of": 64,
+    "packing": false,
+    "logging_steps": 10,
+    "seed": 0
+  },
+  "loss_curve": [
+    [
+      10,
+      0.5481717109680175
+    ],
+    [
+      20,
+      0.21976771354675292
+    ],
+    [
+      30,
+      0.15857284069061278
+    ],
+    [
+      40,
+      0.11771793365478515
+    ],
+    [
+      50,
+      0.09664496183395385
+    ],
+    [
+      60,
+      0.1560928225517273
+    ],
+    [
+      70,
+      0.09528915882110596
+    ],
+    [
+      80,
+      0.08957611918449401
+    ],
+    [
+      90,
+      0.09694569706916809
+    ],
+    [
+      100,
+      0.09624429941177368
+    ],
+    [
+      110,
+      0.07870129346847535
+    ],
+    [
+      120,
+      0.08079985976219177
+    ]
+  ]
+}
