@@ -1,0 +1,42 @@
+import torch
+import torch.nn as nn
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
+
+KEYWORDS = ["<pad>", "<unk>", "<sos>", "<eos>", "<col>", "SELECT", "WHERE", "AND", "MAX", "MIN", "COUNT", "SUM", "AVG", "EQ", "GT", "LT"]
+NUM_KEYWORDS = len(KEYWORDS)
+
+class LSTM(nn.Module):
+    def __init__(self, glove_matrix):
+        super().__init__()
+        self.embedding = nn.Embedding.from_pretrained(glove_matrix, freeze=False, padding_idx=0)
+        self.encoder = nn.LSTM(300, 128, batch_first=True, bidirectional=True)
+        self.decoder = nn.LSTM(300, 256, batch_first=True)
+        self.attention = nn.MultiheadAttention(256, num_heads=1, batch_first=True)
+        self.keyword_layer = nn.Linear(512, NUM_KEYWORDS) #the score for each keyword to choose from
+        self.write_flag_layer = nn.Linear(512, 1) #choose between writing a keyword or copy from question
+        self.dropout = nn.Dropout(0.3)
+
+    def forward(self, batch):
+        encoder_inputs = batch["input_ids"]
+        decoder_inputs = batch["decoder_inputs"]
+
+        #encoder
+        input_vector = self.dropout(self.embedding(encoder_inputs))
+        packed = pack_padded_sequence(input_vector, batch["input_lengths"], batch_first=True, enforce_sorted=False)
+        encoder_output, h_n = self.encoder(packed)
+        encoder_output, length = pad_packed_sequence(encoder_output, batch_first=True)
+
+        #decoder
+        decoder_inputs_vector = self.dropout(self.embedding(decoder_inputs))
+        decoder_output, h_n = self.decoder(decoder_inputs_vector)
+
+        #attention
+        padding = (encoder_inputs == 0)
+        context, attention = self.attention(decoder_output, encoder_output, encoder_output, key_padding_mask=padding)
+
+        #the copy machenism 
+        combined_output = self.dropout(torch.cat([decoder_output, context], dim=2))
+        keyword_probability = torch.softmax(self.keyword_layer(combined_output), dim=2)
+        write_probability = torch.sigmoid(self.write_flag_layer(combined_output))
+
+        return torch.cat([write_probability * keyword_probability, (1 - write_probability) * attention], dim=2)
