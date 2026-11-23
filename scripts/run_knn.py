@@ -5,7 +5,7 @@ from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-TRAIN_SET = "train1k" # all options to uncomment per run: train1k, train5k, train20k or trainfull
+TRAIN_SET = "trainfull" # all options to uncomment per run: train1k, train5k, train20k or trainfull
 METHOD_NAME = f"knn_v1_bigrams_{TRAIN_SET}"
 NGRAM_RANGE = (1, 2) # words AND pairs
 K = 5 # k = 1 from v0, week 3 changes this to 5
