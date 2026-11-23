@@ -1,12 +1,12 @@
 import json
 from pathlib import Path
 
-from text2sql.load_data import connect_questions_to_table
 from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-METHOD_NAME = "knn_v1_bigrams"
+TRAIN_SET = "train1k" # all options to uncomment per run: train1k, train5k, train20k or trainfull
+METHOD_NAME = f"knn_v1_bigrams_{TRAIN_SET}"
 NGRAM_RANGE = (1, 2) # words AND pairs
 K = 5 # k = 1 from v0, week 3 changes this to 5
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,7 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
 
     metrics = {
         "method": METHOD_NAME,
+        "train_set": TRAIN_SET,
         "eval_set": eval_name,
         "num_questions": len(eval_questions),
         "execution_accuracy": round(scores["execution_accuracy"], 4),
@@ -59,13 +60,13 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
 
 # usage: uv run python scripts/run_knn.py (trains once, then scores dev500 and the full dev set)
 def main():
-    training_questions = connect_questions_to_table("train")
+    training_questions = load_subset(TRAIN_SET)
     tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, NGRAM_RANGE)
 
     dev500_questions = load_subset("dev500")
     evaluate_and_save("dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
 
-    full_dev_questions = connect_questions_to_table("dev")
+    full_dev_questions = load_subset("devfull")
     evaluate_and_save("dev", full_dev_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
 
 
