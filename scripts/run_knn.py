@@ -6,7 +6,7 @@ from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
 TRAIN_SET = "trainfull" # all options to uncomment per run: train1k, train5k, train20k or trainfull
-METHOD_NAME = f"knn_v1_bigrams_{TRAIN_SET}"
+METHOD_NAME = f"knn_v3_longest_first_{TRAIN_SET}"
 NGRAM_RANGE = (1, 2) # words AND pairs
 K = 5 # k = 1 from v0, week 3 changes this to 5
 REPO_ROOT = Path(__file__).resolve().parents[1]

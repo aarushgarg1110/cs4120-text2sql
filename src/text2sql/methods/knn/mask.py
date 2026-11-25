@@ -62,15 +62,20 @@ def find_tokens_in_question(q_tokens, tokens, taken_set):
 
     return None
 
-# check if our question includes any of the table's headers by 
-# looping through tables headers one at a time
+# check if our question includes any of the table's headers,
+# Week 4 addition: longest headers first so a short header can't take words from a longer one
 def find_headers(q_tokens, table):
     headers = []
     taken_set = set()
 
+    header_tokens_by_col = []
     for col, header in enumerate(table["header"]):
-        # header/cell may be multiple words 
-        header_tokens = normalize_tokens(header)
+        header_tokens_by_col.append((col, normalize_tokens(header)))
+
+    # check longest ones first so shorter headers can't be selected over multi-word ones
+    header_tokens_by_col.sort(key=lambda col_and_tokens: len(col_and_tokens[1]), reverse=True)
+
+    for col, header_tokens in header_tokens_by_col:
         start_idx = find_tokens_in_question(q_tokens, header_tokens, taken_set)
 
         if start_idx is not None:
@@ -87,18 +92,23 @@ def find_headers(q_tokens, table):
 def find_values(q_tokens, table, taken_set):
     values = []
 
+    cells_with_tokens = []
     for row in table["rows"]:
         for col, cell in enumerate(row):
-            # again, may be multiple words
-            cell_tokens = normalize_tokens(cell)
-            start_idx = find_tokens_in_question(q_tokens, cell_tokens, taken_set)
+            cells_with_tokens.append((col, cell, normalize_tokens(cell)))
 
-            if start_idx is not None:
-                for i in range(start_idx, start_idx + len(cell_tokens)):
-                    taken_set.add(i)
+    # longest cells first just like find_headers
+    cells_with_tokens.sort(key=lambda cell_info: len(cell_info[2]), reverse=True)
 
-                values.append({"type": "[VALUE]", "col": col, "text": str(cell),
-                               "start": start_idx, "size": len(cell_tokens)})
+    for col, cell, cell_tokens in cells_with_tokens:
+        start_idx = find_tokens_in_question(q_tokens, cell_tokens, taken_set)
+
+        if start_idx is not None:
+            for i in range(start_idx, start_idx + len(cell_tokens)):
+                taken_set.add(i)
+
+            values.append({"type": "[VALUE]", "col": col, "text": str(cell),
+                           "start": start_idx, "size": len(cell_tokens)})
 
     return values
 
