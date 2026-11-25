@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from text2sql.execution import RULES
-from text2sql.methods.lfm.decoding import DECODINGS, choose_by_rule, evaluation_name
+from text2sql.methods.lfm.decoding import BEAMS, DECODINGS, choose_by_rule, evaluation_name
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -35,18 +35,18 @@ class TestEvaluationName:
 
 
 class TestDecodings:
-    """DECODINGS: greedy, beam5, and one beam5_<rule> per execution rule."""
+    """DECODINGS: greedy, each beam size in BEAMS, and one <beam>_<rule> per beam size and execution rule."""
 
-    def test_every_rule_has_a_decoding(self):
-        """adding a rule to execution.RULES adds its decoding, with no other change."""
+    def test_every_rule_has_a_decoding_for_every_beam_size(self):
+        """adding a rule to execution.RULES, or a size to BEAMS, adds its decodings with no other change."""
 
-        assert {f"beam5_{rule}" for rule in RULES} <= set(DECODINGS)
+        assert {f"{beam}_{rule}" for beam in BEAMS for rule in RULES} <= set(DECODINGS)
 
-    def test_rule_decodings_read_the_beam_run(self):
-        """a rule picks from beam5's saved replies, so it never needs its own GPU run."""
+    def test_rule_decodings_read_a_beam_run(self):
+        """a rule picks from a beam run's saved replies, so it never needs its own GPU run."""
 
         rule_decodings = [decoding for decoding in DECODINGS.values() if "rule" in decoding]
-        assert rule_decodings and all(decoding["from"] == "beam5" for decoding in rule_decodings)
+        assert rule_decodings and all(decoding["from"] in BEAMS for decoding in rule_decodings)
         assert all(DECODINGS[decoding["from"]]["num_beams"] > 1 for decoding in rule_decodings)
 
 

@@ -5,10 +5,11 @@ candidates its beam run saved and keeps, per question, the best-ranked one the r
 """
 from text2sql.execution import RULES, choose
 
+BEAMS = {"beam5": 5, "beam10": 10}
 DECODINGS = {
     "greedy": {"num_beams": 1},
-    "beam5": {"num_beams": 5},
-    **{f"beam5_{rule}": {"from": "beam5", "rule": rule} for rule in RULES},
+    **{beam: {"num_beams": n} for beam, n in BEAMS.items()},
+    **{f"{beam}_{rule}": {"from": beam, "rule": rule} for beam in BEAMS for rule in RULES},
 }
 
 

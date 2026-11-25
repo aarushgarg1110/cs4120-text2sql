@@ -155,7 +155,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="only the first N questions: a smoke run in outputs/smoke/")
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--decoding", choices=list(DECODINGS), default="greedy",
-                        help="greedy, beam5 (keeps 5 replies per question), or beam5_<rule>: a rule over beam5's replies")
+                        help="greedy, beam5 or beam10 (keeps every reply), or <beam>_<rule>: a rule over that beam run's replies")
     parser.add_argument("--force", action="store_true", help="rerun even if this evaluation's metrics.json exists")
     args = parser.parse_args()
 
