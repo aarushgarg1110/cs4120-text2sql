@@ -1,11 +1,14 @@
 """Tests for methods/lfm/train.py: turning WikiSQL examples into LFM2.5 fine-tuning data."""
 import pytest
-from peft import LoraConfig
+import torch
+from peft import LoraConfig, get_peft_model
+from transformers import AutoConfig, AutoModelForCausalLM
 from trl import SFTConfig
 
 from text2sql.methods.lfm import MODEL_NAME
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS, build_messages
-from text2sql.methods.lfm.train import LORA, TRAINING, build_training_example, check_lengths, latest_checkpoint_step
+from text2sql.methods.lfm.train import (LORA, LORA_TARGETS, TRAINING, build_training_example, check_lengths,
+                                        latest_checkpoint_step)
 from text2sql.sql import to_sql
 
 # Dev table 1-10015132-11, the same question test_prompt.py uses.
@@ -102,6 +105,35 @@ class TestTrainingSettings:
 
         config = LoraConfig(task_type="CAUSAL_LM", **LORA)
         assert (config.r, config.lora_alpha) == (16, 16)
+
+
+@pytest.fixture
+def lfm_layout():
+    """LFM2.5's real layers on PyTorch's meta device: every shape, no weights, so nothing is downloaded or computed."""
+    try:
+        config = AutoConfig.from_pretrained(MODEL_NAME)
+    except OSError:
+        pytest.skip("LFM2.5 config not downloaded")
+    with torch.device("meta"):
+        return AutoModelForCausalLM.from_config(config)
+
+
+class TestLoraTargets:
+    """LORA_TARGETS: which layers get adapters, checked on LFM2.5's real layer layout before a GPU run."""
+
+    def test_default_is_the_list_every_run_so_far_used(self):
+        """attention_mlp is today's list, so retraining an existing model reproduces it."""
+
+        assert LORA_TARGETS["attention_mlp"] == ["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]
+
+    def test_conv_targets_reach_every_conv_projection(self, lfm_layout):
+        """the regex adds the 10 conv blocks' in_proj and out_proj: 11,108,352 trainable numbers, the proposal's count."""
+
+        model = get_peft_model(lfm_layout, LoraConfig(task_type="CAUSAL_LM",
+                                                      **{**LORA, "target_modules": LORA_TARGETS["attention_mlp_conv"]}))
+        wrapped = {name.split(".lora_A")[0] for name, _ in model.named_parameters() if ".lora_A" in name}
+        assert sum(".conv." in name for name in wrapped) == 20
+        assert sum(p.numel() for name, p in model.named_parameters() if "lora_" in name) == 11_108_352
 
 
 class TestLatestCheckpointStep:

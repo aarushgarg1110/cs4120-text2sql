@@ -17,6 +17,13 @@ from text2sql.sql import to_sql
 # (9.14M parameters) and skips the conv layers' in_proj and out_proj.
 LORA = {"r": 16, "lora_alpha": 16, "lora_dropout": 0, "bias": "none",
         "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]}
+# Where the adapters go. Unsloth narrows a list to the attention and MLP layers but passes a regex through as it
+# is, so attention_mlp_conv also reaches the 10 conv blocks' in_proj and out_proj (11.11M parameters).
+LORA_TARGETS = {
+    "attention_mlp": LORA["target_modules"],
+    "attention_mlp_conv": r".*\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|out_proj)|conv\.(in_proj|out_proj)"
+                          r"|feed_forward\.(w1|w2|w3))",
+}
 # One epoch of batch-8 steps at 2e-4, warming up over the first 3%. max_length 640 holds the longest v2 training
 # example (635 tokens); padding to multiples of 64 keeps batch shapes few, so Unsloth doesn't recompile.
 TRAINING = {"per_device_train_batch_size": 8, "gradient_accumulation_steps": 1, "learning_rate": 2e-4,
@@ -66,12 +73,14 @@ def latest_checkpoint_step(folder: str | Path) -> int | None:
     return max(steps, default=None)
 
 
-def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", checkpoint_dir: str | Path | None = None) -> dict:
+def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", targets: str = "attention_mlp",
+          checkpoint_dir: str | Path | None = None) -> dict:
     """LoRA-fine-tune LFM2.5 on the examples, save the adapter to out_dir, and return what the run measured.
 
     :param examples: WikiSQL training questions with their tables attached
     :param out_dir: the folder the adapter is saved to
     :param prompt: which system prompt, a key of SYSTEM_PROMPTS
+    :param targets: which layers get adapters, a key of LORA_TARGETS
     :param checkpoint_dir: where to save a checkpoint every CHECKPOINT_EVERY steps and resume from one; deleted
         once training finishes. None saves nothing until the end
     :return: the settings and measurements: steps, loss, minutes, peak memory, trainable parameters, loss curve,
@@ -108,11 +117,12 @@ def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", checkpo
                 log(f"step {state.global_step:,}/{state.max_steps:,}  loss {float(logs['loss']):.2f}  "
                     f"{format_duration(time.time() - self.start)}")
 
-    # full 16-bit weights, no quantization; then A and B go into the LORA layers and everything else is frozen.
+    # full 16-bit weights, no quantization; then A and B go into the chosen layers and everything else is frozen.
+    lora = {**LORA, "target_modules": LORA_TARGETS[targets]}
     model, tokenizer = FastLanguageModel.from_pretrained(MODEL_NAME, max_seq_length=TRAINING["max_length"],
                                                          load_in_4bit=False, load_in_16bit=True)
     model = FastLanguageModel.get_peft_model(model, use_gradient_checkpointing=False, random_state=TRAINING["seed"],
-                                             **LORA)
+                                             **lora)
 
     # questions -> prompt/completion pairs, checked so that no answer gets cut
     data = [build_training_example(example, prompt=prompt) for example in examples]
@@ -149,5 +159,5 @@ def train(examples: list[dict], out_dir: str | Path, prompt: str = "v2", checkpo
             "seconds_per_step": round(seconds / trained_steps, 3),
             "peak_memory_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),
             "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
-            "longest_example_tokens": longest, "lora": LORA, "training": TRAINING,
+            "longest_example_tokens": longest, "lora_targets": targets, "lora": lora, "training": TRAINING,
             "loss_curve": loss_curve}
