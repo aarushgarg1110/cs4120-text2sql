@@ -107,8 +107,8 @@ def main() -> None:
     # peak GPU memory while answering = the loaded model plus generation's working memory (NVIDIA only)
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
-    replies = generate(model, tokenizer, conversations, batch_size=args.batch_size, max_new_tokens=MAX_NEW_TOKENS,
-                       on_batch=report)
+    replies = [candidates[0] for candidates in generate(model, tokenizer, conversations, batch_size=args.batch_size,
+                                                        max_new_tokens=MAX_NEW_TOKENS, on_batch=report)]
     seconds = time.time() - start
     peak_gb = round(torch.cuda.max_memory_allocated() / 2**30, 2) if torch.cuda.is_available() else None
     lines = [to_prediction(reply, example["table"]["header"]) for reply, example in zip(replies, examples)]

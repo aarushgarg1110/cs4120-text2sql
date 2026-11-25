@@ -5,7 +5,7 @@ from peft import LoraConfig, get_peft_model
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 from text2sql.methods.lfm import MODEL_NAME
-from text2sql.methods.lfm.predict import load_model, to_prediction
+from text2sql.methods.lfm.predict import generate, load_model, to_prediction
 from text2sql.methods.lfm.train import LORA
 
 RAPTORS = ["Player", "No.", "Nationality", "Position", "Years in Toronto", "School/Club Team"]
@@ -61,6 +61,45 @@ class TestLoadModel:
 
         model, _ = load_model(tiny / "base", adapter=tiny / "trained")
         assert not any("lora_" in name for name, _ in model.named_parameters())
+
+
+QUESTIONS = [[{"role": "user", "content": "How many points did the Ferrari driver score?"}],
+             [{"role": "user", "content": "Which team won?"}]]
+
+
+def _library_generate(model, tokenizer, conversations, num_beams=1):
+    """The library's own single best reply per conversation (greedy, or beam search's top answer), as a reference."""
+    texts = [tokenizer.apply_chat_template(c, tokenize=False, add_generation_prompt=True) for c in conversations]
+    inputs = tokenizer(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
+    with torch.no_grad():
+        output = model.generate(**inputs, max_new_tokens=6, do_sample=False, num_beams=num_beams)
+    return tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+
+class TestGenerate:
+    """generate(model, tokenizer, conversations, num_beams=1) -> per conversation, its replies best first."""
+
+    def test_greedy_is_unchanged(self, tiny):
+        """num_beams=1 gives one reply per question, the library's plain greedy reply, so earlier runs stay valid."""
+
+        model, tokenizer = load_model(tiny / "base")
+        candidates = generate(model, tokenizer, QUESTIONS, max_new_tokens=6)
+        assert [len(replies) for replies in candidates] == [1, 1]
+        assert [replies[0] for replies in candidates] == _library_generate(model, tokenizer, QUESTIONS)
+
+    def test_beam_returns_num_beams_replies_per_question(self, tiny):
+        """beam search keeps every finished candidate, not just the best, so a rule can choose among them later."""
+
+        model, tokenizer = load_model(tiny / "base")
+        candidates = generate(model, tokenizer, QUESTIONS, max_new_tokens=6, num_beams=3)
+        assert [len(replies) for replies in candidates] == [3, 3]
+
+    def test_first_beam_reply_is_beam_searchs_best(self, tiny):
+        """each question's first reply is beam search's top answer, so the candidates are best first and in order."""
+
+        model, tokenizer = load_model(tiny / "base")
+        candidates = generate(model, tokenizer, QUESTIONS, max_new_tokens=6, num_beams=3)
+        assert [replies[0] for replies in candidates] == _library_generate(model, tokenizer, QUESTIONS, num_beams=3)
 
 
 class TestToPrediction:
