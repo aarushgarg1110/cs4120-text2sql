@@ -47,7 +47,7 @@ def create_sql_template(sql, headers, values):
 
 
 
-def run_train(training_questions, ngram_range):
+def run_train(training_questions, settings):
     # same idx represents that question's masked form and its associated sql template
     masked_questions = [] 
     sql_templates = []
@@ -55,7 +55,7 @@ def run_train(training_questions, ngram_range):
     for question_obj in training_questions:
         sql = question_obj["sql"]
 
-        masked_question, headers, values = mask_question(question_obj)
+        masked_question, headers, values = mask_question(question_obj, settings)
         select_idx, cond_templates, agg = create_sql_template(sql, headers, values)
         
         # skip questions whose SQL can't be rebuilt from what we found
@@ -65,7 +65,7 @@ def run_train(training_questions, ngram_range):
         masked_questions.append(" ".join(masked_question))
         sql_templates.append((select_idx, cond_templates, agg))
 
-    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+", ngram_range=ngram_range)
+    tfidf_vectorizer = TfidfVectorizer(token_pattern=r"\S+", ngram_range = settings["ngram_range"])
     tfidf_matrix = tfidf_vectorizer.fit_transform(masked_questions)
 
     return tfidf_vectorizer, tfidf_matrix, sql_templates
@@ -127,13 +127,14 @@ def find_neighbors_using_n_vals(ranked_train_indices, sql_templates, headers, va
 
 
 
-# for each question, vote over its k most similar training questions whose template uses every value it has
-# returns one {"query": ...} or {"error": ...} per question, in the same order
-def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates, k):
+# for each question, vote over its k most similar training questions
+# (with all_values on, only the ones whose template uses every value it has)
+def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates, settings):
+    k = settings["k"]
     predictions = []
 
     for question_obj in question_objs:
-        masked_question, headers, values = mask_question(question_obj)
+        masked_question, headers, values = mask_question(question_obj, settings)
         question_vector = tfidf_vectorizer.transform([" ".join(masked_question)])
 
         similarity_scores = cosine_similarity(question_vector, tfidf_matrix)[0]
@@ -143,9 +144,11 @@ def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates, k)
 
         # Week 4 work: new method to try to find the templates that have equal number 
         # of conditions as we have values so that templates can ideally be filled (even if incorrectly). 
-        nearest_train_indices = find_neighbors_using_n_vals(ranked_train_indices, sql_templates, headers, values, k)
+        nearest_train_indices = []
+        if settings["all_values"]:
+            nearest_train_indices = find_neighbors_using_n_vals(ranked_train_indices, sql_templates, headers, values, k)
 
-        # fall back to the k most similar if there are none that have equal num values
+        # fall back to the k most similar if all_values is off, or there are none that have equal num values
         if len(nearest_train_indices) == 0:
             nearest_train_indices = ranked_train_indices[:k]
 

@@ -1,0 +1,80 @@
+{
+  "method": "knn_v0_lemmas_train5k",
+  "train_set": "train5k",
+  "settings": {
+    "lemmas": true,
+    "where_rules": false,
+    "ngram_range": [
+      1,
+      1
+    ],
+    "k": 1,
+    "all_values": false,
+    "longest_first": false
+  },
+  "eval_set": "dev500",
+  "num_questions": 500,
+  "execution_accuracy": 0.5,
+  "exact_match_accuracy": 0.424,
+  "num_errors": 85,
+  "num_train_templates": 3314,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 358,
+      "execution_accuracy": 0.5754189944134078,
+      "exact_match_accuracy": 0.5167597765363129
+    },
+    "MIN": {
+      "num_questions": 30,
+      "execution_accuracy": 0.3333333333333333,
+      "exact_match_accuracy": 0.16666666666666666
+    },
+    "COUNT": {
+      "num_questions": 42,
+      "execution_accuracy": 0.2857142857142857,
+      "exact_match_accuracy": 0.23809523809523808
+    },
+    "MAX": {
+      "num_questions": 29,
+      "execution_accuracy": 0.3448275862068966,
+      "exact_match_accuracy": 0.1724137931034483
+    },
+    "SUM": {
+      "num_questions": 20,
+      "execution_accuracy": 0.3,
+      "exact_match_accuracy": 0.15
+    },
+    "AVG": {
+      "num_questions": 21,
+      "execution_accuracy": 0.2857142857142857,
+      "exact_match_accuracy": 0.19047619047619047
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 356,
+      "execution_accuracy": 0.5786516853932584,
+      "exact_match_accuracy": 0.5084269662921348
+    },
+    "2": {
+      "num_questions": 115,
+      "execution_accuracy": 0.33043478260869563,
+      "exact_match_accuracy": 0.25217391304347825
+    },
+    "0": {
+      "num_questions": 4,
+      "execution_accuracy": 0.25,
+      "exact_match_accuracy": 0.25
+    },
+    "3": {
+      "num_questions": 24,
+      "execution_accuracy": 0.20833333333333334,
+      "exact_match_accuracy": 0.041666666666666664
+    },
+    "4": {
+      "num_questions": 1,
+      "execution_accuracy": 0.0,
+      "exact_match_accuracy": 0.0
+    }
+  }
+}

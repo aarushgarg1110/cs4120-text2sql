@@ -1,0 +1,80 @@
+{
+  "method": "knn_v2_all_values_train1k",
+  "train_set": "train1k",
+  "settings": {
+    "lemmas": true,
+    "where_rules": true,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "k": 5,
+    "all_values": true,
+    "longest_first": false
+  },
+  "eval_set": "dev",
+  "num_questions": 8421,
+  "execution_accuracy": 0.5585,
+  "exact_match_accuracy": 0.4642,
+  "num_errors": 743,
+  "num_train_templates": 724,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 6017,
+      "execution_accuracy": 0.634535482798737,
+      "exact_match_accuracy": 0.603290676416819
+    },
+    "COUNT": {
+      "num_questions": 779,
+      "execution_accuracy": 0.3453145057766367,
+      "exact_match_accuracy": 0.20410783055198972
+    },
+    "MIN": {
+      "num_questions": 468,
+      "execution_accuracy": 0.41239316239316237,
+      "exact_match_accuracy": 0.09829059829059829
+    },
+    "MAX": {
+      "num_questions": 507,
+      "execution_accuracy": 0.4240631163708087,
+      "exact_match_accuracy": 0.08481262327416174
+    },
+    "AVG": {
+      "num_questions": 329,
+      "execution_accuracy": 0.3860182370820669,
+      "exact_match_accuracy": 0.0790273556231003
+    },
+    "SUM": {
+      "num_questions": 321,
+      "execution_accuracy": 0.2523364485981308,
+      "exact_match_accuracy": 0.01557632398753894
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 5755,
+      "execution_accuracy": 0.6375325803649001,
+      "exact_match_accuracy": 0.5482189400521286
+    },
+    "2": {
+      "num_questions": 2082,
+      "execution_accuracy": 0.4274735830931796,
+      "exact_match_accuracy": 0.3251681075888569
+    },
+    "3": {
+      "num_questions": 454,
+      "execution_accuracy": 0.23788546255506607,
+      "exact_match_accuracy": 0.1013215859030837
+    },
+    "0": {
+      "num_questions": 64,
+      "execution_accuracy": 0.515625,
+      "exact_match_accuracy": 0.46875
+    },
+    "4": {
+      "num_questions": 66,
+      "execution_accuracy": 0.045454545454545456,
+      "exact_match_accuracy": 0.015151515151515152
+    }
+  }
+}
