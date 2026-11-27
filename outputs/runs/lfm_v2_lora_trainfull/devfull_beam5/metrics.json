@@ -1,0 +1,21 @@
+{
+  "model": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "adapter": "lfm_v2_lora_trainfull",
+  "prompt": "v2",
+  "shots": 0,
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "beam5",
+  "ex_accuracy": 0.8875430471440446,
+  "lf_accuracy": 0.8349364683529272,
+  "correct": 7474,
+  "valid_but_wrong": 940,
+  "unparseable": 7,
+  "num_beams": 5,
+  "max_new_tokens": 256,
+  "batch_size": 16,
+  "device": "cuda:0",
+  "seconds_total": 2357.7,
+  "seconds_per_question": 0.28,
+  "peak_memory_gb": 4.37
+}

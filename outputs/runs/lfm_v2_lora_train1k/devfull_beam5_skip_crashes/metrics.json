@@ -1,0 +1,19 @@
+{
+  "model": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "adapter": "lfm_v2_lora_train1k",
+  "prompt": "v2",
+  "shots": 0,
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "beam5_skip_crashes",
+  "ex_accuracy": 0.7925424533903337,
+  "lf_accuracy": 0.7331670822942643,
+  "correct": 6674,
+  "valid_but_wrong": 1740,
+  "unparseable": 7,
+  "from": "beam5",
+  "rule": "skip_crashes",
+  "switched": 76,
+  "seconds_total": 8.1,
+  "seconds_per_question": 0.001
+}
