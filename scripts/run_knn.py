@@ -1,17 +1,29 @@
+import argparse
 import json
 from pathlib import Path
 
-from text2sql.load_data import connect_questions_to_table
 from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
 from text2sql.subsets import load_subset
 
-METHOD_NAME = "knn_v1_bigrams"
-NGRAM_RANGE = (1, 2) # words AND pairs
-K = 5 # k = 1 from v0, week 3 changes this to 5
+TRAIN_SETS = ["train1k", "train5k", "train20k", "trainfull"]
+
+# every KNN version so far, as which parts of the method are on:
+# lemmas + where_rules (week 2), ngram_range (1, 2) = bigrams and k = 5 vote (week 3), all_values + longest_first (week 4)
+VARIANTS = {
+    "v0":               {"lemmas": False, "where_rules": False, "ngram_range": (1, 1), "k": 1, "all_values": False, "longest_first": False},
+    "v0_lemmas":        {"lemmas": True,  "where_rules": False, "ngram_range": (1, 1), "k": 1, "all_values": False, "longest_first": False},
+    "v0_lemmas_where":  {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 1), "k": 1, "all_values": False, "longest_first": False},
+    "v0_bigrams":       {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 1, "all_values": False, "longest_first": False},
+    "v1_unigrams":      {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 1), "k": 5, "all_values": False, "longest_first": False},
+    "v1_bigrams":       {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": False, "longest_first": False},
+    "v2_all_values":    {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": False},
+    "v3_longest_first": {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": True},
+}
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PREDICTIONS_DIR = REPO_ROOT / "outputs" / "predictions"
-METRICS_DIR = REPO_ROOT / "outputs" / "metrics"
+RESULTS_DIR = REPO_ROOT / "outputs" / "knn_week4_and_up"
+PREDICTIONS_DIR = RESULTS_DIR / "predictions"
+METRICS_DIR = RESULTS_DIR / "metrics"
 
 # one JSON line per question, the format load_predictions reads
 def write_predictions(predictions, predictions_path):
@@ -25,10 +37,12 @@ def write_predictions(predictions, predictions_path):
 
 
 # predict on set, save preds and scores
-def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates):
-    predictions = run_predict(eval_questions, tfidf_vectorizer, tfidf_matrix, sql_templates, K)
+def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates):
+    method_name = f"knn_{variant}_{train_set}"
+    settings = VARIANTS[variant]
+    predictions = run_predict(eval_questions, tfidf_vectorizer, tfidf_matrix, sql_templates, settings)
 
-    write_predictions(predictions, PREDICTIONS_DIR / f"{METHOD_NAME}_{eval_name}.jsonl")
+    write_predictions(predictions, PREDICTIONS_DIR / f"{method_name}_{eval_name}.jsonl")
     scores = shared_scorer(eval_questions, predictions, split)
 
     num_errors = 0
@@ -37,7 +51,9 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
             num_errors += 1
 
     metrics = {
-        "method": METHOD_NAME,
+        "method": method_name,
+        "train_set": train_set,
+        "settings": settings,
         "eval_set": eval_name,
         "num_questions": len(eval_questions),
         "execution_accuracy": round(scores["execution_accuracy"], 4),
@@ -48,7 +64,8 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
         "accuracy_by_num_conditions": scores["accuracy_by_num_conditions"],
     }
 
-    metrics_file = open(METRICS_DIR / f"{METHOD_NAME}_{eval_name}.json", "w")
+    METRICS_DIR.mkdir(parents=True, exist_ok=True)
+    metrics_file = open(METRICS_DIR / f"{method_name}_{eval_name}.json", "w")
     metrics_file.write(json.dumps(metrics, indent=2) + "\n")
     metrics_file.close()
 
@@ -57,16 +74,34 @@ def evaluate_and_save(eval_name, eval_questions, split, tfidf_vectorizer, tfidf_
 
 
 
-# usage: uv run python scripts/run_knn.py (trains once, then scores dev500 and the full dev set)
+# usage: uv run python scripts/run_knn.py --variants all --train-sets all
+# both take one or more names, or "all" (default: v3_longest_first on trainfull)
 def main():
-    training_questions = connect_questions_to_table("train")
-    tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, NGRAM_RANGE)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS) + ["all"], default=["v3_longest_first"])
+    parser.add_argument("--train-sets", nargs="+", choices=TRAIN_SETS + ["all"], default=["trainfull"])
+    args = parser.parse_args()
+
+    variants = args.variants
+    if "all" in variants:
+        variants = list(VARIANTS)
+
+    train_sets = args.train_sets
+    if "all" in train_sets:
+        train_sets = TRAIN_SETS
 
     dev500_questions = load_subset("dev500")
-    evaluate_and_save("dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
+    full_dev_questions = load_subset("devfull")
 
-    full_dev_questions = connect_questions_to_table("dev")
-    evaluate_and_save("dev", full_dev_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
+    # each train set is loaded once, then every variant trains on it and scores dev500 and the full dev set
+    for train_set in train_sets:
+        training_questions = load_subset(train_set)
+
+        for variant in variants:
+            tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, VARIANTS[variant])
+
+            evaluate_and_save(variant, train_set, "dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
+            evaluate_and_save(variant, train_set, "dev", full_dev_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
 
 
 

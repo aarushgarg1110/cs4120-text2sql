@@ -1,0 +1,80 @@
+{
+  "method": "knn_v0_lemmas_where_train20k",
+  "train_set": "train20k",
+  "settings": {
+    "lemmas": true,
+    "where_rules": true,
+    "ngram_range": [
+      1,
+      1
+    ],
+    "k": 1,
+    "all_values": false,
+    "longest_first": false
+  },
+  "eval_set": "dev500",
+  "num_questions": 500,
+  "execution_accuracy": 0.558,
+  "exact_match_accuracy": 0.484,
+  "num_errors": 71,
+  "num_train_templates": 14480,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 358,
+      "execution_accuracy": 0.6005586592178771,
+      "exact_match_accuracy": 0.5642458100558659
+    },
+    "MIN": {
+      "num_questions": 30,
+      "execution_accuracy": 0.5333333333333333,
+      "exact_match_accuracy": 0.26666666666666666
+    },
+    "COUNT": {
+      "num_questions": 42,
+      "execution_accuracy": 0.4523809523809524,
+      "exact_match_accuracy": 0.35714285714285715
+    },
+    "MAX": {
+      "num_questions": 29,
+      "execution_accuracy": 0.3793103448275862,
+      "exact_match_accuracy": 0.27586206896551724
+    },
+    "SUM": {
+      "num_questions": 20,
+      "execution_accuracy": 0.45,
+      "exact_match_accuracy": 0.2
+    },
+    "AVG": {
+      "num_questions": 21,
+      "execution_accuracy": 0.42857142857142855,
+      "exact_match_accuracy": 0.23809523809523808
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 356,
+      "execution_accuracy": 0.6235955056179775,
+      "exact_match_accuracy": 0.5646067415730337
+    },
+    "2": {
+      "num_questions": 115,
+      "execution_accuracy": 0.43478260869565216,
+      "exact_match_accuracy": 0.33043478260869563
+    },
+    "0": {
+      "num_questions": 4,
+      "execution_accuracy": 0.5,
+      "exact_match_accuracy": 0.5
+    },
+    "3": {
+      "num_questions": 24,
+      "execution_accuracy": 0.20833333333333334,
+      "exact_match_accuracy": 0.041666666666666664
+    },
+    "4": {
+      "num_questions": 1,
+      "execution_accuracy": 0.0,
+      "exact_match_accuracy": 0.0
+    }
+  }
+}

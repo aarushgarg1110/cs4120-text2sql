@@ -1,0 +1,80 @@
+{
+  "method": "knn_v0_trainfull",
+  "train_set": "trainfull",
+  "settings": {
+    "lemmas": false,
+    "where_rules": false,
+    "ngram_range": [
+      1,
+      1
+    ],
+    "k": 1,
+    "all_values": false,
+    "longest_first": false
+  },
+  "eval_set": "dev500",
+  "num_questions": 500,
+  "execution_accuracy": 0.55,
+  "exact_match_accuracy": 0.45,
+  "num_errors": 70,
+  "num_train_templates": 35616,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 358,
+      "execution_accuracy": 0.5977653631284916,
+      "exact_match_accuracy": 0.5418994413407822
+    },
+    "MIN": {
+      "num_questions": 30,
+      "execution_accuracy": 0.4666666666666667,
+      "exact_match_accuracy": 0.26666666666666666
+    },
+    "COUNT": {
+      "num_questions": 42,
+      "execution_accuracy": 0.35714285714285715,
+      "exact_match_accuracy": 0.14285714285714285
+    },
+    "MAX": {
+      "num_questions": 29,
+      "execution_accuracy": 0.3793103448275862,
+      "exact_match_accuracy": 0.20689655172413793
+    },
+    "SUM": {
+      "num_questions": 20,
+      "execution_accuracy": 0.6,
+      "exact_match_accuracy": 0.35
+    },
+    "AVG": {
+      "num_questions": 21,
+      "execution_accuracy": 0.42857142857142855,
+      "exact_match_accuracy": 0.19047619047619047
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 356,
+      "execution_accuracy": 0.5955056179775281,
+      "exact_match_accuracy": 0.5084269662921348
+    },
+    "2": {
+      "num_questions": 115,
+      "execution_accuracy": 0.4608695652173913,
+      "exact_match_accuracy": 0.34782608695652173
+    },
+    "0": {
+      "num_questions": 4,
+      "execution_accuracy": 0.75,
+      "exact_match_accuracy": 0.5
+    },
+    "3": {
+      "num_questions": 24,
+      "execution_accuracy": 0.2916666666666667,
+      "exact_match_accuracy": 0.08333333333333333
+    },
+    "4": {
+      "num_questions": 1,
+      "execution_accuracy": 0.0,
+      "exact_match_accuracy": 0.0
+    }
+  }
+}
