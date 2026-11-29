@@ -4,6 +4,7 @@ import torch
 from nltk import FreqDist
 from nltk.tokenize import RegexpTokenizer
 from torch.nn.utils.rnn import pad_sequence 
+from text2sql.sql import COND_OPS, parse_sql, quote_name
 
 #The list of keywords the model can generate by itself: 
 #<pad> to fill up short list, <sos> for the start of decoder, 
@@ -183,6 +184,32 @@ def make_batch(examples):
 
     return batch
 
+#make a batch for training, add in the target for loss calculation
+def make_training_batch(examples, device):
+    batch = make_batch(examples)
+
+    targets = []
+    for example in examples:
+        targets.append(torch.tensor(example["targets"]))
+
+    batch["input_ids"] = batch["input_ids"].to(device)
+    batch["decoder_inputs"] = batch["decoder_inputs"].to(device)
+    batch["targets"] = pad_sequence(targets, batch_first=True).to(device)
+
+    return batch
+
+#make a batch for prediction, doesn't include any targets
+def make_prediction_batch(question_objects, vocab, device):
+    examples = []
+    for question_object in question_objects:
+        input_tokens, column_starts = make_input_tokens(question_object)
+        examples.append({"input_ids": word_to_id(input_tokens, vocab), "decoder_inputs": [vocab["<sos>"]]})
+
+    batch = make_batch(examples)
+    batch["input_ids"] = batch["input_ids"].to(device)
+
+    return batch
+
 #convert each word in the vocab into GloVe embeddings
 def make_glove_matrix(vocab):
     matrix = torch.zeros(len(vocab), 300)
@@ -205,3 +232,98 @@ def make_glove_matrix(vocab):
     print("Out of " + str(len(vocab)) + " vocab words, GloVe recognize: " + str(count))
 
     return matrix
+
+#join the tokens at the specified positions together using space
+def join_tokens(positions, input_tokens):
+    tokens = []
+    for position in positions:
+        tokens.append(input_tokens[position])
+
+    return " ".join(tokens)
+
+#turn the decoder number output back into sql code
+def numbers_to_sql(numbers, question_object):
+    #find the input_tokens that the model saw to use their index as reference
+    input_tokens, column_starts = make_input_tokens(question_object)
+
+    question = str(question_object["question"]).lower()
+    number_of_question_tokens = input_tokens.index("<col>") #find out how many tokens exist in the question
+
+    #only getting the number part of the argument being put in
+    if KEYWORDS.index("<eos>") in numbers:
+        numbers = numbers[:numbers.index(KEYWORDS.index("<eos>"))]
+
+    #stored the corresponding part of the sql query
+    aggregation = ""
+    select_positions = []
+    conditions = []
+    part_of_query = "select" #a tracker which indicate which part of the query we are building right now
+
+    #go through each of the number
+    for number in numbers:
+        #if the number represent a keyword
+        if number < NUM_KEYWORDS:
+            keyword = KEYWORDS[number]
+            if keyword in AGGREGATIONS:
+                aggregation = keyword
+            elif keyword == "WHERE" or keyword == "AND":
+                conditions.append([[], "=", []])
+                part_of_query = "column"
+            elif keyword in OPERATORS and len(conditions) > 0:
+                #changing the operator into it corresponding symbol
+                conditions[-1][1] = COND_OPS[OPERATORS.index(keyword)]
+                part_of_query = "value"
+        else:
+            #revert the position shift due to the keywords
+            position = number - NUM_KEYWORDS
+            if part_of_query == "select":
+                select_positions.append(position)
+            elif part_of_query == "column":
+                conditions[-1][0].append(position)
+            else:
+                conditions[-1][2].append(position) #the position to copy the value from
+
+    #put the column names and value inside a quote
+    column = quote_name(join_tokens(select_positions, input_tokens))
+
+    if aggregation != "":
+        column = aggregation + "(" + column + ")"
+
+    sql = "SELECT " + column + " FROM table"
+
+    #go through each condition one by one
+    condition_texts = []
+    for column_positions, operator, value_position in conditions:
+        column_name = quote_name(join_tokens(column_positions, input_tokens))
+        value = join_tokens(value_position, input_tokens)
+
+        #if the same word got split into multiple tokens, joining it back together would create unnecessary space
+        #remove that space
+        if len(value_position) > 0:
+            first = value_position[0]
+            last = value_position[-1]
+            if last < number_of_question_tokens and value_position == list(range(first, last + 1)):
+                search_from = 0
+                for position in range(last + 1):
+                    start = question.index(input_tokens[position], search_from)
+                    if position == first:
+                        value_start = start
+                    search_from = start + len(input_tokens[position])
+                value = question[value_start : search_from]
+
+        value = "'" + value.replace("'", "''") + "'"
+        condition_texts.append(column_name + " " + operator + " " + value)
+
+    if len(condition_texts) > 0:
+        sql = sql + " WHERE " + " AND ".join(condition_texts)
+
+    return sql
+
+#format the output in the way that fit with the official evaluator
+def prediction(numbers, question_object):
+    sql = numbers_to_sql(numbers, question_object)
+
+    try:
+        return{"query": parse_sql(sql, question_object["table"]["header"])}
+    except ValueError as error:
+        return{"error": str(error)}
