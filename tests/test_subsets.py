@@ -5,10 +5,9 @@ from pathlib import Path
 import pytest
 
 from text2sql.load_data import connect_questions_to_table
-from text2sql.subsets import SUBSETS, load_subset, make_subset, save_subset
+from text2sql.subsets import SUBSETS, SUBSETS_DIR, load_subset, make_subset, save_subset
 
 REPO = Path(__file__).resolve().parents[1]
-SUBSETS_DIR = REPO / "data" / "subsets"
 
 
 class TestMakeSubset:
@@ -35,23 +34,23 @@ class TestMakeSubset:
 
 
 class TestSaveAndLoadSubset:
-    """save_subset(path, split, indices, seed) writes JSON; load_subset(path) -> the examples at those lines."""
+    """save_subset(name, split, indices, seed) writes JSON; load_subset(name) -> the examples at those lines."""
 
-    def test_saved_file_records_how_it_was_made(self, tmp_path):
+    def test_saved_file_records_how_it_was_made(self, tmp_path, monkeypatch):
         """the file says which split, seed and size it is, so anyone can check or remake it."""
+        monkeypatch.setattr("text2sql.subsets.SUBSETS_DIR", tmp_path)
 
-        path = tmp_path / "dev3.json"
-        save_subset(path, "dev", [5, 1, 3], seed=7)
-        assert json.loads(path.read_text()) == {"split": "dev", "seed": 7, "n": 3, "indices": [1, 3, 5]}
+        save_subset("dev3", "dev", [5, 1, 3], seed=7)
+        assert json.loads((tmp_path / "dev3.json").read_text()) == {"split": "dev", "seed": 7, "n": 3, "indices": [1, 3, 5]}
 
     @pytest.mark.skipif(not (REPO / "data" / "wikisql" / "raw" / "dev.jsonl").exists(),
                         reason="run `uv run python scripts/setup_data.py` first")
-    def test_load_returns_the_examples_at_those_lines(self, tmp_path):
+    def test_load_returns_the_examples_at_those_lines(self, tmp_path, monkeypatch):
         """loading gives exactly those questions, in file order, with their tables attached."""
+        monkeypatch.setattr("text2sql.subsets.SUBSETS_DIR", tmp_path)
 
-        path = tmp_path / "dev3.json"
-        save_subset(path, "dev", [0, 2, 4], seed=0)
-        examples = load_subset(path)
+        save_subset("dev3", "dev", [0, 2, 4], seed=0)
+        examples = load_subset("dev3")
         dev = connect_questions_to_table("dev")
         assert examples == [dev[0], dev[2], dev[4]]
 

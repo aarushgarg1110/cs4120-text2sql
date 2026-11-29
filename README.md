@@ -38,7 +38,7 @@ Every method trains and evaluates on the same questions. Subsets in `data/subset
 
 ```python
 from text2sql.subsets import load_subset
-examples = load_subset("data/subsets/train5k.json")   # each example has its table attached
+examples = load_subset("train5k")   # by name, from any folder; each example has its table attached
 ```
 
 The full training set is `connect_questions_to_table("train")`. To add a subset, add one line to `SUBSETS` in `src/text2sql/subsets.py` and run `uv run python scripts/make_subsets.py`.
@@ -52,3 +52,15 @@ The full training set is `connect_questions_to_table("train")`. To add a subset,
 Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
 
 Predictions are one JSON line per question, in subset order: `{"query": {"sel": ..., "agg": ..., "conds": [...]}}`, or `{"error": "..."}` when a method can't produce a query, which counts as wrong. Dataset statistics: `uv run python scripts/data_stats.py` (writes `outputs/data_stats.md`).
+
+## Outputs
+
+Every run writes under `outputs/`. Commit metrics and predictions, so anyone can compare methods question by question without rerunning them. Model weights, checkpoints and logs stay out of git.
+
+| Method | Where results go |
+|---|---|
+| KNN | `outputs/knn_week4_and_up/metrics/<thing>.json` and `outputs/knn_week4_and_up/predictions/<thing>.jsonl`, all from `scripts/run_knn.py` (rerun everything: `uv run python scripts/run_knn.py --variants all --train-sets all` |
+| seq2seq | `outputs/metrics/<method>_<set>.json` and `outputs/predictions/<method>_<set>.jsonl` |
+| LFM2.5 | one folder per model: `outputs/runs/<model>/<set>/` holds `metrics.json`, `predictions.jsonl` and `raw.jsonl` (the model's replies), and `outputs/runs/<model>/train/metrics.json` describes the training run |
+
+Name runs so the file says what produced it, e.g. `knn_v1_bigrams_dev.json`. The full dev set is `dev` in the flat files and `devfull` in `runs/`. `shared_scorer` and the official `evaluate.py` give identical scores (checked on all six LFM dev runs), so use either.
