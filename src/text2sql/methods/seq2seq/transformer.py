@@ -3,7 +3,7 @@ import math
 import torch
 import torch.nn as nn
 
-from text2sql.methods.seq2seq.LSTM_data_prep import NUM_KEYWORDS
+from text2sql.methods.seq2seq.LSTM_data_prep import KEYWORDS, NUM_KEYWORDS
 
 # https://docs.pytorch.org/docs/2.14/generated/torch.nn.Transformer.html
 # and The Annotated Transformer: sinusoidal positional encoding, padding + look-ahead masks, warmup
@@ -195,3 +195,38 @@ class TransformerSeq2Seq(nn.Module):
         """
         memory, source_padding = self.encode(batch["input_ids"])
         return self.decode(memory, source_padding, batch["decoder_inputs"])
+
+    @torch.no_grad()
+    def greedy_decode(self, batch, max_steps=100):
+        """
+        one list of output indices per question, ending with <eos> (or cut off after max_steps)
+        encoder runs once; the decoder reruns over the tokens generated so far at each step
+        A keyword index k is fed back as keyword k (keywords come first in the vocab)
+        a copy index is fed back as the copied input token's vocab id
+        """
+        input_ids = batch["input_ids"]
+        memory, source_padding = self.encode(input_ids)
+        batch_size = input_ids.size(0)
+        eos = KEYWORDS.index("<eos>")
+
+        decoder_inputs = torch.full((batch_size, 1), KEYWORDS.index("<sos>"), dtype=torch.long, device=input_ids.device)
+        outputs = [[] for _ in range(batch_size)]
+        finished = [False] * batch_size
+
+        for _ in range(max_steps):
+            probabilities = self.decode(memory, source_padding, decoder_inputs)
+            choices = probabilities[:, -1].argmax(dim=-1)
+            # copied positions -> the input token ids at those positions; keyword choices stay as they are
+            copy_positions = (choices - NUM_KEYWORDS).clamp(min=0).unsqueeze(1)
+            copied_ids = input_ids.gather(1, copy_positions).squeeze(1)
+            next_ids = torch.where(choices < NUM_KEYWORDS, choices, copied_ids)
+
+            for index, choice in enumerate(choices.tolist()):
+                if not finished[index]:
+                    outputs[index].append(choice)
+                    finished[index] = choice == eos
+            if all(finished):
+                break
+            decoder_inputs = torch.cat([decoder_inputs, next_ids.unsqueeze(1)], dim=1)
+
+        return outputs

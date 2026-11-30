@@ -7,7 +7,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 
 from text2sql.load_data import connect_questions_to_table
-from text2sql.methods.seq2seq.LSTM_data_prep import (KEYWORDS, NUM_KEYWORDS, build_vocab, make_batch, make_examples, make_glove_matrix)
+from text2sql.methods.seq2seq.LSTM_data_prep import (build_vocab, make_batch, make_examples, make_glove_matrix)
 from text2sql.methods.seq2seq.transformer import COPY_MODES, TransformerSeq2Seq, warmup_schedule
 from text2sql.subsets import load_subset
 
@@ -25,8 +25,6 @@ from text2sql.subsets import load_subset
 
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-EOS = KEYWORDS.index("<eos>")
-SOS = KEYWORDS.index("<sos>")
 
 
 def make_training_batch(examples):
@@ -49,43 +47,12 @@ def sequence_loss(probabilities, targets):
     return torch.nn.functional.nll_loss(log_probabilities.transpose(1, 2), targets, ignore_index=0)
 
 
-@torch.no_grad()
-def greedy_decode(model, batch, max_steps=60):
-    """
-    output indices
-    A predicted index k < NUM_KEYWORDS feeds keyword k
-    back in (keywords come first in the vocab)
-    copy index feeds the copied input token's id.
-    """
-    input_ids = batch["input_ids"]
-    memory, source_padding = model.encode(input_ids)
-    batch_size = input_ids.size(0)
-    decoder_inputs = torch.full((batch_size, 1), SOS, dtype=torch.long, device=input_ids.device)
-    outputs = [[] for _ in range(batch_size)]
-    finished = [False] * batch_size
-
-    for _ in range(max_steps):
-        probabilities = model.decode(memory, source_padding, decoder_inputs)
-        prediction = probabilities[:, -1].argmax(dim=-1)
-        next_ids = []
-        for b in range(batch_size):
-            index = prediction[b].item()
-            if not finished[b]:
-                outputs[b].append(index)
-                finished[b] = index == EOS
-            next_ids.append(index if index < NUM_KEYWORDS else input_ids[b, index - NUM_KEYWORDS].item())
-        decoder_inputs = torch.cat([decoder_inputs, torch.tensor(next_ids, device=input_ids.device).unsqueeze(1)], dim=1)
-        if all(finished):
-            break
-    return outputs
-
-
 def exact_match(model, examples, batch_size=64):
     model.eval()
     correct = 0
     for start in range(0, len(examples), batch_size):
         chunk = examples[start:start + batch_size]
-        for predicted, example in zip(greedy_decode(model, {k: v.to(DEVICE) for k, v in make_batch(chunk).items()}), chunk):
+        for predicted, example in zip(model.greedy_decode({k: v.to(DEVICE) for k, v in make_batch(chunk).items()}), chunk):
             correct += predicted == example["targets"]
     model.train()
     return correct / len(examples)
@@ -93,7 +60,7 @@ def exact_match(model, examples, batch_size=64):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--subset", default="data/subsets/train1k.json")
+    parser.add_argument("--subset", default="train1k", help="a subset name, e.g. train1k")
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=5e-4)
