@@ -14,6 +14,7 @@ wheels/
 
 # Unpacked data (created by scripts/setup_data.py)
 data/wikisql/raw/
+data/glove/
 
 # Run outputs kept out of git: adapter weights (shared on the Hugging Face Hub), training checkpoints,
 # full logs and --limit smoke runs. Metrics, predictions, raw replies and gold files are committed.
@@ -21,3 +22,6 @@ outputs/runs/*/adapter/
 outputs/runs/*/train/checkpoints/
 outputs/logs/
 outputs/smoke/
+
+# Old per-question prediction folder (KNN and LSTM scripts)
+outputs/predictions/

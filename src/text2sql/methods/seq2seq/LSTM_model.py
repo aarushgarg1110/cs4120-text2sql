@@ -40,3 +40,41 @@ class LSTM(nn.Module):
         write_probability = torch.sigmoid(self.write_flag_layer(combined_output))
 
         return torch.cat([write_probability * keyword_probability, (1 - write_probability) * attention], dim=2)
+
+    #use greedy algorithm to write the output 
+    def greedy_decode(self, batch):
+        input_id_lists = batch["input_ids"].tolist()
+        decoder_inputs = []
+        outputs = []
+
+        for index in range(len(input_id_lists)):
+            decoder_inputs.append([KEYWORDS.index("<sos>")])
+            outputs.append([])
+
+        steps = 0
+        finished = 0
+
+        while finished < len(outputs) and steps < 100:
+            batch["decoder_inputs"] = torch.tensor(decoder_inputs, device=batch["input_ids"].device)
+            probability = self.forward(batch)
+            choices = probability[:, -1, :].argmax(dim=1).tolist() #the choice we are making at each step
+
+            for index in range(len(choices)):
+                choice = choices[index]
+                outputs[index].append(choice)
+
+                if choice < NUM_KEYWORDS:
+                    #if the choice we are doing is a keyword put in the number for that keyword
+                    decoder_inputs[index].append(choice)
+                else:
+                    #if it is a coppy, put in the vocab number for that keyword
+                    decoder_inputs[index].append(input_id_lists[index][choice - NUM_KEYWORDS])
+
+            finished = 0
+            for output in outputs:
+                if KEYWORDS.index("<eos>") in output:
+                    finished = finished + 1
+
+            steps = steps + 1
+
+        return outputs
