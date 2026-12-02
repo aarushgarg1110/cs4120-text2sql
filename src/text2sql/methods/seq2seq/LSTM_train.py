@@ -259,14 +259,23 @@ def set_seed():
 def main():
     parser = argparse.ArgumentParser(description="Train the LSTM encoder-decoder and score it with the official evaluator")
     add_training_arguments(parser)
+    parser.add_argument("--no-glove", action="store_true", help="random embeddings instead of GloVe")
     args = parser.parse_args()
     set_seed()
 
     vocab, train_examples, eval_questions = load_data(args.train_subset, args.eval_subset, args.limit)
-    name = args.name or "lstm_" + args.train_subset
-    model = LSTM(make_glove_matrix(vocab))
+    name = args.name or "lstm_" + args.train_subset + ("_random" if args.no_glove else "")
+
+    #the LSTM always starts from a 300-d matrix: GloVe, or random vectors (row 0 is <pad>, kept at zero)
+    if args.no_glove:
+        embedding_matrix = torch.randn(len(vocab), 300)
+        embedding_matrix[0] = 0
+    else:
+        embedding_matrix = make_glove_matrix(vocab)
+
+    model = LSTM(embedding_matrix)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-    config = {"model": "lstm", "learning_rate": LEARNING_RATE}
+    config = {"model": "lstm", "glove": not args.no_glove, "learning_rate": LEARNING_RATE}
 
     train_and_evaluate(model, optimizer, name, vocab, train_examples, eval_questions,
                        train_subset=args.train_subset, eval_subset=args.eval_subset, limit=args.limit,
