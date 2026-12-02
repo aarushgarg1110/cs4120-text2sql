@@ -3,6 +3,7 @@ official evaluator
 Outputs go to outputs/runs
 
     uv run python scripts/train_transformer.py                                   GloVe, warmup, full train set
+    (warmup: the first 10% of training by default, ramping up to --lr 5e-4; --warmup N or --warmup 0 to change it)
     uv run python scripts/train_transformer.py --train-subset train5k
     uv run python scripts/train_transformer.py --limit 200 --max-epoch 2         quick smoke run (outputs/smoke/)
 
@@ -18,7 +19,7 @@ import warnings
 import torch
 
 from text2sql.methods.seq2seq.LSTM_data_prep import make_glove_matrix
-from text2sql.methods.seq2seq.LSTM_train import add_training_arguments, load_data, set_seed, train_and_evaluate
+from text2sql.methods.seq2seq.LSTM_train import BATCH_SIZE, add_training_arguments, load_data, set_seed, train_and_evaluate
 from text2sql.methods.seq2seq.transformer import COPY_MODES, TransformerSeq2Seq, warmup_schedule
 
 # ignore warning
@@ -52,9 +53,9 @@ def main():
     parser.add_argument("--dim-feedforward", type=int, default=1024)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--copy-mode", choices=COPY_MODES, default="pointer")
-    parser.add_argument("--warmup", type=int, default=4000,
-                        help="warmup steps for the Annotated Transformer schedule (0 = fixed --lr)")
-    parser.add_argument("--lr", type=float, default=5e-4, help="learning rate when --warmup 0")
+    parser.add_argument("--warmup", type=int, default=None,
+                        help="warmup steps (default: the first 10%% of max-epoch's steps; 0 = no warmup, fixed --lr)")
+    parser.add_argument("--lr", type=float, default=5e-4, help="peak learning rate (the fixed rate with --warmup 0)")
     parser.add_argument("--clip-norm", type=float, default=1.0)
     args = parser.parse_args()
     set_seed()
@@ -70,16 +71,22 @@ def main():
     glove = None if args.no_glove else make_glove_matrix(vocab)
     model = TransformerSeq2Seq(glove_matrix=glove, **config)
 
-    if args.warmup > 0:
-        # betas and eps from The Annotated Transformer; lr=1 means the schedule sets the rate
-        optimizer = torch.optim.Adam(model.parameters(), lr=1.0, betas=(0.9, 0.98), eps=1e-9)
-        scheduler = warmup_schedule(optimizer, d_model, args.warmup)
+    # warmup scales with the run: by default the first 10% of the steps max_epoch epochs would take,
+    # so a small subset (few steps per epoch) still finishes warming up early in training
+    steps_per_epoch = (len(train_examples) + BATCH_SIZE - 1) // BATCH_SIZE
+    warmup = args.warmup if args.warmup is not None else max(1, round(0.1 * steps_per_epoch * args.max_epoch))
+
+    if warmup > 0:
+        # betas and eps from The Annotated Transformer; the schedule ramps up to --lr, then decays
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, betas=(0.9, 0.98), eps=1e-9)
+        scheduler = warmup_schedule(optimizer, warmup)
     else:
         optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
         scheduler = None
+    print(f"steps per epoch {steps_per_epoch}, warmup {warmup} steps, peak learning rate {args.lr}")
 
     run_config = {"model": "transformer", **config, "glove": not args.no_glove,
-                  "warmup_steps": args.warmup, "learning_rate": None if args.warmup > 0 else args.lr}
+                  "warmup_steps": warmup, "learning_rate": args.lr}
     train_and_evaluate(model, optimizer, args.name or run_name(args, d_model), vocab, train_examples, eval_questions,
                        train_subset=args.train_subset, eval_subset=args.eval_subset, limit=args.limit,
                        scheduler=scheduler, clip_norm=args.clip_norm,

@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--nhead", type=int, default=8)
     parser.add_argument("--copy-mode", choices=COPY_MODES, default="pointer")
     parser.add_argument("--warmup", type=int, default=0,
-                        help="warmup steps for the Annotated Transformer schedule (0 = fixed --lr)")
+                        help="warmup steps, ramping up to --lr (0 = fixed --lr)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -94,9 +94,9 @@ def main():
     print(f"device {DEVICE}, parameters: {sum(p.numel() for p in model.parameters()):,} ({trainable:,} trainable)")
 
     if args.warmup > 0:
-        # betas and eps from The Annotated Transformer; lr=1 means the schedule sets the rate
-        optimizer = torch.optim.Adam(model.parameters(), lr=1.0, betas=(0.9, 0.98), eps=1e-9)
-        scheduler = warmup_schedule(optimizer, d_model, args.warmup)
+        # betas and eps from The Annotated Transformer; the schedule ramps up to --lr, then decays
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, betas=(0.9, 0.98), eps=1e-9)
+        scheduler = warmup_schedule(optimizer, args.warmup)
     else:
         optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
         scheduler = None

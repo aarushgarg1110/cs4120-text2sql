@@ -26,19 +26,22 @@ def sinusoidal_encoding(max_len, d_model):
     return encoding
 
 
-def warmup_schedule(optimizer, d_model, warmup_steps=4000):
+def warmup_schedule(optimizer, warmup_steps):
     """
-    learning rate warmup
-    the rate rises linearly for warmup_steps, then decays with 1/sqrt(step).
+    learning rate warmup, the same shape as The Annotated Transformer's:
+    the rate rises linearly for warmup_steps, reaching the optimizer's lr (the peak), then decays with 1/sqrt(step).
+
+    Unlike the paper's version, the peak is the optimizer's lr instead of d_model^-0.5 * warmup^-0.5, so a short
+    warmup (for a small training subset) doesn't push the peak rate up, and models of different widths
+    train at the same rate.
 
     call scheduler.step() after every optimizer.step()
-
     """
-    def rate(step):
+    def multiplier(step):
         step = max(step, 1)  # LambdaLR starts at step 0
-        return d_model ** -0.5 * min(step ** -0.5, step * warmup_steps ** -1.5)
+        return min(step / warmup_steps, (warmup_steps / step) ** 0.5)
 
-    return torch.optim.lr_scheduler.LambdaLR(optimizer, rate)
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, multiplier)
 
 
 class CopyAttentionDecoderLayer(nn.TransformerDecoderLayer):
