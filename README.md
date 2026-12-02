@@ -53,6 +53,8 @@ Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
 
 Predictions are one JSON line per question, in subset order: `{"query": {"sel": ..., "agg": ..., "conds": [...]}}`, or `{"error": "..."}` when a method can't produce a query, which counts as wrong. Dataset statistics: `uv run python scripts/data_stats.py` (writes `outputs/data_stats.md`).
 
+For execution-guided decoding, `choose(candidates, table_id, split, rule)` in `src/text2sql/execution.py` returns the best-ranked candidate that runs, under one of the rules in `RULES`.
+
 ## Outputs
 
 Every run writes under `outputs/`. Commit metrics and predictions, so anyone can compare methods question by question without rerunning them. Model weights, checkpoints and logs stay out of git.

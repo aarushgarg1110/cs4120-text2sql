@@ -34,19 +34,22 @@ def load_model(name: str = MODEL_NAME, adapter: str | Path | None = None) -> tup
 
 
 def generate(model: PreTrainedModel, tokenizer: PreTrainedTokenizerBase, conversations: list[list[dict]],
-             batch_size: int = 16, max_new_tokens: int = 256,
-             on_batch: Callable[[int, int], None] | None = None) -> list[str]:
-    """Greedy replies to each conversation, in order. Each reply stops at <|im_end|> or max_new_tokens.
+             batch_size: int = 16, max_new_tokens: int = 256, num_beams: int = 1,
+             on_batch: Callable[[int, int], None] | None = None) -> list[list[str]]:
+    """Each conversation's replies, best first: one greedy reply, or num_beams beam-search replies.
+
+    Each reply stops at <|im_end|> or max_new_tokens.
 
     :param model: from load_model
     :param tokenizer: from load_model
     :param conversations: one list of chat messages per question, from build_messages
     :param batch_size: how many conversations generate together
     :param max_new_tokens: the longest reply allowed
-    :param on_batch: called after each batch with (replies so far, total), e.g. to report progress
-    :return: one reply per conversation, as text
+    :param num_beams: 1 for greedy; more keeps that many partial replies at each step and returns them all
+    :param on_batch: called after each batch with (questions answered so far, total), e.g. to report progress
+    :return: per conversation, its replies as text, best first
     """
-    replies = []
+    candidates = []
     for start in range(0, len(conversations), batch_size):
         batch = conversations[start:start + batch_size]
         # messages -> '<|startoftext|><|im_start|>user\n...<|im_end|>\n<|im_start|>assistant\n'
@@ -54,13 +57,15 @@ def generate(model: PreTrainedModel, tokenizer: PreTrainedTokenizerBase, convers
         # the template already wrote <|startoftext|>, so the tokenizer must not add a second one
         inputs = tokenizer(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
         with torch.no_grad():
-            output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
+            output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False,
+                                    num_beams=num_beams, num_return_sequences=num_beams)
         # [prompt | reply] -> reply: after left padding, every prompt has the same width
-        new_tokens = output[:, inputs["input_ids"].shape[1]:]
-        replies.extend(tokenizer.batch_decode(new_tokens, skip_special_tokens=True))
+        replies = tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+        # [q1 best, q1 2nd, ..., q2 best, ...] -> one list per question: the library keeps each question's beams together
+        candidates.extend(replies[i:i + num_beams] for i in range(0, len(replies), num_beams))
         if on_batch is not None:
-            on_batch(len(replies), len(conversations))
-    return replies
+            on_batch(len(candidates), len(conversations))
+    return candidates
 
 
 def to_prediction(reply: str, header: list[str]) -> dict:

@@ -2,9 +2,11 @@
 
     uv run python scripts/train_lfm.py --prompt v2 --subset train5k
     uv run python scripts/train_lfm.py --prompt v2 --subset train5k --limit 160   # smoke run: 20 steps
+    uv run python scripts/train_lfm.py --prompt v2 --subset trainfull --targets attention_mlp_conv   # conv layers too
 
 Writes the adapter to outputs/runs/<model>/adapter/ and the measurements to outputs/runs/<model>/train/metrics.json,
-where <model> is e.g. lfm_v2_lora_train5k. A model whose adapter exists is skipped unless --force is given; a run
+where <model> is e.g. lfm_v2_lora_train5k, or lfm_v2_lora_conv_train5k with --targets attention_mlp_conv.
+A model whose adapter exists is skipped unless --force is given; a run
 cut short resumes from its latest checkpoint in train/checkpoints/. --limit N trains on the first N examples only:
 a smoke run, written to outputs/smoke/ and never skipped.
 """
@@ -13,7 +15,7 @@ import json
 
 from text2sql.methods.lfm import log, log_summary
 from text2sql.methods.lfm.prompt import SYSTEM_PROMPTS
-from text2sql.methods.lfm.train import train
+from text2sql.methods.lfm.train import LORA_TARGETS, train
 from text2sql.outputs import OUTPUTS, adapter_dir, train_dir
 from text2sql.subsets import SUBSETS, load_subset
 
@@ -26,11 +28,15 @@ def main() -> None:
     parser.add_argument("--prompt", choices=sorted(SYSTEM_PROMPTS), required=True)
     parser.add_argument("--subset", choices=TRAIN_SUBSETS, required=True)
     parser.add_argument("--limit", type=int, help="only the first N examples: a smoke run in outputs/smoke/")
+    parser.add_argument("--targets", choices=list(LORA_TARGETS), default="attention_mlp",
+                        help="which layers get adapters; attention_mlp_conv adds the conv layers")
     parser.add_argument("--force", action="store_true", help="retrain even if this model's adapter exists")
     args = parser.parse_args()
 
-    # e.g. lfm_v2_lora_train5k; a smoke run adds _limit160 and lives in outputs/smoke/
-    name = f"lfm_{args.prompt}_lora_{args.subset}" + (f"_limit{args.limit}" if args.limit else "")
+    # e.g. lfm_v2_lora_train5k, or lfm_v2_lora_conv_train5k with the conv layers; a smoke run adds _limit160
+    # and lives in outputs/smoke/
+    conv = "_conv" if args.targets == "attention_mlp_conv" else ""
+    name = f"lfm_{args.prompt}_lora{conv}_{args.subset}" + (f"_limit{args.limit}" if args.limit else "")
     smoke = bool(args.limit)
     adapter, record = adapter_dir(name, smoke), train_dir(name, smoke)
     if (adapter / "adapter_model.safetensors").exists() and not smoke and not args.force:
@@ -39,7 +45,8 @@ def main() -> None:
 
     examples = load_subset(args.subset)[: args.limit]
     metrics = {"subset": args.subset,
-               **train(examples, adapter, prompt=args.prompt, checkpoint_dir=record / "checkpoints")}
+               **train(examples, adapter, prompt=args.prompt, targets=args.targets,
+                       checkpoint_dir=record / "checkpoints")}
     record.mkdir(parents=True, exist_ok=True)
     (record / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     # the full record, loss curve included, is in train/metrics.json; the screen gets the summary
