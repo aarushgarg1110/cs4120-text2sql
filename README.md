@@ -46,8 +46,8 @@ The full training set is `connect_questions_to_table("train")`. To add a subset,
 | Set | Use it for |
 |---|---|
 | `dev500` | debugging and quick comparisons |
-| full dev (8,421) | every number in the report: learning curves, decoding, choosing a configuration |
-| test (15,878) | once per method, with its final configuration |
+| `devfull` (8,421) | every number in the report: learning curves, decoding, choosing a configuration |
+| `testfull` (15,878) | once per method, with its final configuration |
 
 Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
 
