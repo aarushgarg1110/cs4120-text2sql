@@ -62,7 +62,9 @@ Every run writes under `outputs/`. Commit metrics and predictions, so anyone can
 | Method | Where results go |
 |---|---|
 | KNN | `outputs/knn_week4_and_up/metrics/<thing>.json` and `outputs/knn_week4_and_up/predictions/<thing>.jsonl`, all from `scripts/run_knn.py` (rerun everything: `uv run python scripts/run_knn.py --variants all --train-sets all` |
-| seq2seq | `outputs/metrics/<method>_<set>.json` and `outputs/predictions/<method>_<set>.jsonl` |
+| seq2seq | one folder per model, same as LFM2.5: `outputs/runs/<model>/<set>/` holds `metrics.json` and `predictions.jsonl`, and `outputs/runs/<model>/train/metrics.json` describes the training run |
 | LFM2.5 | one folder per model: `outputs/runs/<model>/<set>/` holds `metrics.json`, `predictions.jsonl` and `raw.jsonl` (the model's replies), and `outputs/runs/<model>/train/metrics.json` describes the training run |
+
+The flat `outputs/metrics/` and `outputs/predictions/` folders hold the weeks 2-3 KNN runs (v0 and v1) and are kept for history; new KNN runs go under `outputs/knn_week4_and_up/`.
 
 Name runs so the file says what produced it, e.g. `knn_v1_bigrams_dev.json`. The full dev set is `dev` in the flat files and `devfull` in `runs/`. `shared_scorer` and the official `evaluate.py` give identical scores (checked on all six LFM dev runs), so use either.
