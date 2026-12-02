@@ -69,6 +69,15 @@ class TestCommittedSubsets:
         n_total = len(connect_questions_to_table(split))
         assert record == {"split": split, "seed": 0, "n": n, "indices": make_subset(n_total, n, seed=0)}
 
+    @pytest.mark.skipif(not (REPO / "data" / "wikisql" / "raw" / "train.jsonl").exists(),
+                        reason="run `uv run python scripts/setup_data.py` first")
+    @pytest.mark.parametrize("name", [name for name in SUBSETS if name.endswith("full")])
+    def test_full_subsets_cover_their_whole_split(self, name):
+        """a *full subset is every line of its split, so no method silently scores fewer questions."""
+
+        split, n = SUBSETS[name]
+        assert n == len(connect_questions_to_table(split))
+
     def test_training_subsets_are_nested(self):
         """train1k is inside train5k is inside train20k, so the learning curve only ever adds examples."""
 
