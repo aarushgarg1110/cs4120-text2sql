@@ -1,0 +1,15 @@
+{
+  "name": "transformer_train20k_frozen",
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "greedy",
+  "device": "cuda",
+  "ex_accuracy": 0.6531290820567629,
+  "lf_accuracy": 0.5869849186557416,
+  "correct": 5500,
+  "valid_but_wrong": 2342,
+  "unparseable": 579,
+  "seconds_total": 19.9,
+  "seconds_per_question": 0.0024,
+  "peak_memory_gb": 0.19
+}
