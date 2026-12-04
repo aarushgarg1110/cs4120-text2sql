@@ -1,0 +1,82 @@
+{
+  "method": "knn_v4_small_fixes_trainfull",
+  "train_set": "trainfull",
+  "settings": {
+    "lemmas": true,
+    "where_rules": true,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "k": 5,
+    "all_values": true,
+    "longest_first": true,
+    "operator_words": true,
+    "aggregation_words": true
+  },
+  "eval_set": "dev",
+  "num_questions": 8421,
+  "execution_accuracy": 0.6728,
+  "exact_match_accuracy": 0.5976,
+  "num_errors": 745,
+  "num_train_templates": 42934,
+  "accuracy_by_aggregation": {
+    "none": {
+      "num_questions": 6017,
+      "execution_accuracy": 0.7123151071962772,
+      "exact_match_accuracy": 0.6873857404021938
+    },
+    "COUNT": {
+      "num_questions": 779,
+      "execution_accuracy": 0.43645699614890887,
+      "exact_match_accuracy": 0.3042362002567394
+    },
+    "MIN": {
+      "num_questions": 468,
+      "execution_accuracy": 0.6923076923076923,
+      "exact_match_accuracy": 0.46153846153846156
+    },
+    "MAX": {
+      "num_questions": 507,
+      "execution_accuracy": 0.6686390532544378,
+      "exact_match_accuracy": 0.4536489151873767
+    },
+    "AVG": {
+      "num_questions": 329,
+      "execution_accuracy": 0.7021276595744681,
+      "exact_match_accuracy": 0.46504559270516715
+    },
+    "SUM": {
+      "num_questions": 321,
+      "execution_accuracy": 0.45482866043613707,
+      "exact_match_accuracy": 0.18691588785046728
+    }
+  },
+  "accuracy_by_num_conditions": {
+    "1": {
+      "num_questions": 5755,
+      "execution_accuracy": 0.7080799304952216,
+      "exact_match_accuracy": 0.6543874891398783
+    },
+    "2": {
+      "num_questions": 2082,
+      "execution_accuracy": 0.6239193083573487,
+      "exact_match_accuracy": 0.5235350624399616
+    },
+    "3": {
+      "num_questions": 454,
+      "execution_accuracy": 0.5088105726872246,
+      "exact_match_accuracy": 0.27312775330396477
+    },
+    "0": {
+      "num_questions": 64,
+      "execution_accuracy": 0.6875,
+      "exact_match_accuracy": 0.671875
+    },
+    "4": {
+      "num_questions": 66,
+      "execution_accuracy": 0.25757575757575757,
+      "exact_match_accuracy": 0.13636363636363635
+    }
+  }
+}
