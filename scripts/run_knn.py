@@ -21,7 +21,7 @@ VARIANTS = {
     "v2_all_values":    {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": False},
     "v3_longest_first": {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": True},
     "v4_small_fixes":   {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": True,
-                         "operator_words": True},
+                         "operator_words": True, "aggregation_words": True},
 }
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "outputs" / "knn_week4_and_up"
