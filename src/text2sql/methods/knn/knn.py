@@ -1,6 +1,20 @@
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-from text2sql.methods.knn.mask import mask_question
+from text2sql.methods.knn.mask import mask_question, normalize_tokens
+from text2sql.sql import AGG_OPS, COND_OPS
+
+# week 5: words right before a WHERE value that say which comparison it is, e.g. "less than 25" -> <
+LESS_THAN_WORDS = [["less", "than"], ["fewer", "than"], ["smaller", "than"], ["lower", "than"], ["earlier", "than"], ["under"], ["below"], ["before"]]
+MORE_THAN_WORDS = [["more", "than"], ["greater", "than"], ["larger", "than"], ["bigger", "than"], ["higher", "than"], ["later", "than"], ["over"], ["above"], ["after"]]
+LESS_THAN_OP = COND_OPS.index("<")
+GREATER_THAN_OP = COND_OPS.index(">")
+
+# week 5: words that say which aggregation the question wants, e.g. "lowest" -> MIN (checked in this order)
+WORDS_BY_AGGREGATION = [
+    ("MIN", ["lowest", "smallest", "least", "minimum", "fewest", "earliest", "min", "worst"]),
+    ("MAX", ["highest", "largest", "most", "maximum", "biggest", "greatest", "max", "latest", "best", "top"]),
+    ("AVG", ["average", "mean", "avg"]),
+]
 
 # instead of k nearest neighbors, search this number-of-templates
 # for templates with equal number of conditions as values (meaning the candidate COULD be filled, even if filled incorrectly) 
@@ -126,6 +140,52 @@ def find_neighbors_using_n_vals(ranked_train_indices, sql_templates, headers, va
     return neighbors_using_all_values
 
 
+# week 5: if the words right before a WHERE value say "less than", "after", etc.,
+# use that comparison instead of the one copied from the neighbor's template
+def fix_operators_from_words(filled_query, question, values):
+    question_words = normalize_tokens(question, use_lemmas=False)
+    fixed_conds = []
+
+    for col, operator_num, value_text in filled_query["conds"]:
+        for value in values:
+            if value["col"] == col and value["text"] == value_text:
+                words_before = question_words[max(0, value["start"] - 2):value["start"]]
+
+                if words_before[-2:] in LESS_THAN_WORDS or words_before[-1:] in LESS_THAN_WORDS:
+                    operator_num = LESS_THAN_OP
+                elif words_before[-2:] in MORE_THAN_WORDS or words_before[-1:] in MORE_THAN_WORDS:
+                    operator_num = GREATER_THAN_OP
+                break
+
+        fixed_conds.append([col, operator_num, value_text])
+
+    return {"sel": filled_query["sel"], "agg": filled_query["agg"], "conds": fixed_conds}
+
+
+# week 5: if the question has a word like "lowest" or "average" that isn't part of a matched
+# column name or value, use that aggregation instead of one copied from the neighbor template
+def fix_aggregation_from_words(filled_query, question, headers, values):
+    question_words = normalize_tokens(question, use_lemmas=False)
+
+    masked_positions = set()
+    for header_or_value in headers + values:
+        for i in range(header_or_value["start"], header_or_value["start"] + header_or_value["size"]):
+            masked_positions.add(i)
+
+    free_words = []
+    # get still avalable words to check 
+    for i, word in enumerate(question_words):
+        if i not in masked_positions:
+            free_words.append(word)
+
+    for aggregation, aggregation_words in WORDS_BY_AGGREGATION:
+        for word in aggregation_words:
+            if word in free_words:
+                return {"sel": filled_query["sel"], "agg": AGG_OPS.index(aggregation), "conds": filled_query["conds"]}
+
+    return filled_query
+
+
 
 # for each question, vote over its k most similar training questions
 # (with all_values on, only the ones whose template uses every value it has)
@@ -153,6 +213,12 @@ def run_predict(question_objs, tfidf_vectorizer, tfidf_matrix, sql_templates, se
             nearest_train_indices = ranked_train_indices[:k]
 
         filled_query = vote_on_k_templates(nearest_train_indices, sql_templates, headers, values)
+
+        if filled_query is not None and settings.get("operator_words", False):
+            filled_query = fix_operators_from_words(filled_query, question_obj["question"], values)
+
+        if filled_query is not None and settings.get("aggregation_words", False):
+            filled_query = fix_aggregation_from_words(filled_query, question_obj["question"], headers, values)
 
         if filled_query is None:
             predictions.append({"error": "couldn't be filled"})

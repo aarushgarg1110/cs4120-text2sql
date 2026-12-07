@@ -10,6 +10,7 @@ TRAIN_SETS = ["train1k", "train5k", "train20k", "trainfull"]
 
 # every KNN version so far, as which parts of the method are on:
 # lemmas + where_rules (week 2), ngram_range (1, 2) = bigrams and k = 5 vote (week 3), all_values + longest_first (week 4)
+# the week 5 switches (operator_words, ...) are off unless a version turns them on, so older versions stay the same
 VARIANTS = {
     "v0":               {"lemmas": False, "where_rules": False, "ngram_range": (1, 1), "k": 1, "all_values": False, "longest_first": False},
     "v0_lemmas":        {"lemmas": True,  "where_rules": False, "ngram_range": (1, 1), "k": 1, "all_values": False, "longest_first": False},
@@ -19,6 +20,8 @@ VARIANTS = {
     "v1_bigrams":       {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": False, "longest_first": False},
     "v2_all_values":    {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": False},
     "v3_longest_first": {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": True},
+    "v4_small_fixes":   {"lemmas": True,  "where_rules": True,  "ngram_range": (1, 2), "k": 5, "all_values": True,  "longest_first": True,
+                         "operator_words": True, "aggregation_words": True},
 }
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "outputs" / "knn_week4_and_up"
