@@ -1,0 +1,8 @@
+error_part,3-shot errors,fixed by fine-tuning,fixed %
+select column,1901,1397,73.5
+aggregation,1214,797,65.7
+number of conditions,1295,1115,86.1
+condition column,1098,885,80.6
+operator,101,80,79.2
+value,1142,1061,92.9
+unparseable,1247,1066,85.5

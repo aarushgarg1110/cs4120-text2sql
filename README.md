@@ -46,12 +46,14 @@ The full training set is `connect_questions_to_table("train")`. To add a subset,
 | Set | Use it for |
 |---|---|
 | `dev500` | debugging and quick comparisons |
-| full dev (8,421) | every number in the report: learning curves, decoding, choosing a configuration |
-| test (15,878) | once per method, with its final configuration |
+| `devfull` (8,421) | every number in the report: learning curves, decoding, choosing a configuration |
+| `testfull` (15,878) | once per method, with its final configuration |
 
 Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
 
 Predictions are one JSON line per question, in subset order: `{"query": {"sel": ..., "agg": ..., "conds": [...]}}`, or `{"error": "..."}` when a method can't produce a query, which counts as wrong. Dataset statistics: `uv run python scripts/data_stats.py` (writes `outputs/data_stats.md`).
+
+For execution-guided decoding, `choose(candidates, table_id, split, rule)` in `src/text2sql/execution.py` returns the best-ranked candidate that runs, under one of the rules in `RULES`.
 
 ## Outputs
 
@@ -60,7 +62,9 @@ Every run writes under `outputs/`. Commit metrics and predictions, so anyone can
 | Method | Where results go |
 |---|---|
 | KNN | `outputs/knn_week4_and_up/metrics/<thing>.json` and `outputs/knn_week4_and_up/predictions/<thing>.jsonl`, all from `scripts/run_knn.py` (rerun everything: `uv run python scripts/run_knn.py --variants all --train-sets all` |
-| seq2seq | `outputs/metrics/<method>_<set>.json` and `outputs/predictions/<method>_<set>.jsonl` |
+| seq2seq | one folder per model, same as LFM2.5: `outputs/runs/<model>/<set>/` holds `metrics.json` and `predictions.jsonl`, and `outputs/runs/<model>/train/metrics.json` describes the training run |
 | LFM2.5 | one folder per model: `outputs/runs/<model>/<set>/` holds `metrics.json`, `predictions.jsonl` and `raw.jsonl` (the model's replies), and `outputs/runs/<model>/train/metrics.json` describes the training run |
+
+The flat `outputs/metrics/` and `outputs/predictions/` folders hold the weeks 2-3 KNN runs (v0 and v1) and are kept for history; new KNN runs go under `outputs/knn_week4_and_up/`.
 
 Name runs so the file says what produced it, e.g. `knn_v1_bigrams_dev.json`. The full dev set is `dev` in the flat files and `devfull` in `runs/`. `shared_scorer` and the official `evaluate.py` give identical scores (checked on all six LFM dev runs), so use either.

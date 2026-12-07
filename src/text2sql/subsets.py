@@ -19,6 +19,7 @@ SUBSETS = {
     "train5k": ("train", 5000),
     "train20k": ("train", 20000),
     "trainfull": ("train", 56355),
+    "testfull": ("test", 15878),
 }
 
 

@@ -8,6 +8,8 @@ from lib.dbengine import DBEngine
 from lib.query import Query
 
 AGGR_TYPES = ["none", "MAX", "MIN", "COUNT", "SUM", "AVG"]
+ERROR_PARTS = ["select column", "aggregation", "number of conditions", "condition column", "operator", "value",
+               "unparseable"]
 
 # gold query's aggregation type and how many WHERE conditions it has.
 # This is part of week 3, scorer should group by query type.
@@ -62,6 +64,36 @@ def grade_one_question(db, question_obj, pred):
     is_exact_match = predicted_query == real_query
 
     return is_execution_correct, is_exact_match
+
+
+def error_part(prediction: dict, gold_sql: dict) -> str | None:
+    """The first part of a predicted query that differs from the gold query, checked in the order of ERROR_PARTS.
+
+    Compares the queries, not their answers, so a query can have a wrong part and still return the right answer.
+
+    :param prediction: {"query": {...}} or {"error": "..."}, the shared prediction format
+    :param gold_sql: the question's gold query, its "sql" field
+    :return: one of ERROR_PARTS, or None when the queries match the way WikiSQL compares them
+    """
+    if "query" not in prediction:
+        return "unparseable"
+    predicted = prediction["query"]
+    if Query.from_dict(predicted) == Query.from_dict(gold_sql):
+        return None
+    if predicted["sel"] != gold_sql["sel"]:
+        return "select column"
+    if predicted["agg"] != gold_sql["agg"]:
+        return "aggregation"
+
+    # conditions compared as multisets, coarse to fine: how many -> which columns -> (column, operator) pairs
+    predicted_conds, gold_conds = predicted["conds"], gold_sql["conds"]
+    if len(predicted_conds) != len(gold_conds):
+        return "number of conditions"
+    if sorted(column for column, _, _ in predicted_conds) != sorted(column for column, _, _ in gold_conds):
+        return "condition column"
+    if sorted((column, op) for column, op, _ in predicted_conds) != sorted((column, op) for column, op, _ in gold_conds):
+        return "operator"
+    return "value"
 
 def shared_scorer(question_objs, predictions, split):
     if len(question_objs) != len(predictions):
