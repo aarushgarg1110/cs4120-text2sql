@@ -1,0 +1,9 @@
+error_part,3-shot prompting,"LoRA, 1k","LoRA, 5k","LoRA, 20k","LoRA, all, greedy",final setup
+select column,1901,616,432,354,292,259
+aggregation,1214,1115,932,814,737,757
+number of conditions,1295,389,234,168,129,62
+condition column,1098,824,588,460,372,138
+operator,101,94,89,74,57,60
+value,1142,470,395,298,257,78
+unparseable,1247,150,57,27,9,0
+all wrong,7998,3658,2727,2195,1853,1354

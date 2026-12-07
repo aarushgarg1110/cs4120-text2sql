@@ -1,0 +1,8 @@
+error_part,"LoRA, greedy",final setup,"final setup, share %"
+select column,292,259,19.1
+aggregation,737,757,55.9
+number of conditions,129,62,4.6
+condition column,372,138,10.2
+operator,57,60,4.4
+value,257,78,5.8
+unparseable,9,0,0.0
