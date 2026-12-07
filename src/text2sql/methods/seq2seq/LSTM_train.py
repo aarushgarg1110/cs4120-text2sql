@@ -10,6 +10,8 @@ Writes (text2sql/outputs.py):
     outputs/runs/<name>/train/checkpoints/best.pt       best weights + config + vocab (not committed)
     outputs/runs/<name>/<eval subset>/predictions.jsonl
     outputs/runs/<name>/<eval subset>/metrics.json      official execution / exact-match accuracy, speed
+Beam search and execution-guided decoding of a trained run: scripts/decode.py, which calls predict_and_score below.
+
 """
 import argparse
 import copy
@@ -25,8 +27,9 @@ import torch
 import torch.nn as nn
 
 from text2sql.load_data import PATH_TO_DATA, connect_questions_to_table
-from text2sql.methods.seq2seq.LSTM_data_prep import build_vocab, make_examples, make_glove_matrix, make_prediction_batch, make_training_batch, prediction
+from text2sql.methods.seq2seq.LSTM_data_prep import build_vocab, make_examples, make_glove_matrix, make_prediction_batch, make_training_batch, numbers_to_sql, prediction
 from text2sql.methods.seq2seq.LSTM_model import LSTM
+from text2sql.methods.seq2seq.decoding import DECODINGS, LENGTH_PENALTY, beam_search, evaluation_name
 from text2sql.outputs import eval_dir, gold_path, train_dir
 from text2sql.subsets import SUBSETS, load_subset
 
@@ -92,6 +95,30 @@ def predict(model, question_objects, vocab):
     return predictions
 
 
+#beam search: one prediction line per question (its best candidate), and every question's candidates
+#best first, as rows for candidates.jsonl: the sql of each, its prediction line and its score
+def predict_beam(model, question_objects, vocab, beam_size):
+    model.eval()
+    predictions = []
+    candidate_rows = []
+
+    with torch.no_grad():
+        for start in range(0, len(question_objects), BATCH_SIZE):
+            questions = question_objects[start : start + BATCH_SIZE]
+            candidate_lists = beam_search(model, make_prediction_batch(questions, vocab, device), beam_size)
+            for index in range(len(candidate_lists)):
+                question = questions[index]
+                candidates = candidate_lists[index]
+                lines = [prediction(numbers, question) for numbers, score in candidates]
+                predictions.append(lines[0])
+                candidate_rows.append({"question": question["question"],
+                                       "replies": [numbers_to_sql(numbers, question) for numbers, score in candidates],
+                                       "predictions": lines,
+                                       "scores": [round(score, 4) for numbers, score in candidates]})
+
+    return predictions, candidate_rows
+
+
 def write_jsonl(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     f = open(path, "w", encoding="utf8")
@@ -128,8 +155,6 @@ def train_and_evaluate(model, optimizer, name, vocab, train_examples, eval_quest
                        train_subset="trainfull", eval_subset="devfull", limit=None,
                        scheduler=None, clip_norm=None, max_epoch=MAX_EPOCH, patience=PATIENCE, config=None):
     smoke = limit is not None
-    evaluation = eval_subset + ("_limit" + str(limit) if smoke else "")
-    split = SUBSETS[eval_subset][0]
     eval_examples = make_examples(eval_questions, vocab)  #for the dev loss (questions it can't copy are left out)
 
     model = model.to(device)
@@ -205,21 +230,50 @@ def train_and_evaluate(model, optimizer, name, vocab, train_examples, eval_quest
     }
     (train_folder / "metrics.json").write_text(json.dumps(train_metrics, indent=2) + "\n")
 
-    #save the prediction of best model
+    #predict and score the eval subset with the best model
     model.load_state_dict(best_model_state)
+    return predict_and_score(model, name, vocab, eval_questions, eval_subset=eval_subset, limit=limit)
+
+
+#predict eval_questions with a trained model and score them with the official evaluator
+#decoding: "greedy", "beam5" or "beam10" (see decoding.py); greedy writes outputs/runs/<name>/<eval subset>/,
+#beam5 writes <eval subset>_beam5/ with candidates.jsonl, which the execution rules in scripts/decode.py read
+def predict_and_score(model, name, vocab, eval_questions, eval_subset="devfull", limit=None, decoding="greedy"):
+    beam_size = DECODINGS[decoding]["num_beams"]
+
+    model = model.to(device)
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
     start_time = time.time()
-    predictions = predict(model, eval_questions, vocab)
+    if beam_size == 1:
+        predictions = predict(model, eval_questions, vocab)
+        candidate_rows = None
+    else:
+        predictions, candidate_rows = predict_beam(model, eval_questions, vocab, beam_size)
     seconds = time.time() - start_time
 
+    details = {"device": device, "seconds_total": round(seconds, 1), "seconds_per_question": round(seconds / len(eval_questions), 4),
+               "peak_memory_gb": peak_memory_gb()}
+    if beam_size > 1:
+        details = {"num_beams": beam_size, "length_penalty": LENGTH_PENALTY, **details}
+    return save_and_score(name, eval_questions, eval_subset, limit, decoding, predictions, details, candidate_rows)
+
+
+#write one decoding's predictions (and a beam run's candidates), score them with the official evaluator,
+#and write metrics.json
+def save_and_score(name, eval_questions, eval_subset, limit, decoding, predictions, details, candidate_rows=None):
+    smoke = limit is not None
+    split = SUBSETS[eval_subset][0]
+    out = eval_dir(name, evaluation_name(eval_subset, decoding, limit), smoke)
+
     #evaluate.py pairs gold and prediction lines in order 
-    # every model's run on this subset shares one gold file
-    out = eval_dir(name, evaluation, smoke)
-    gold_file = gold_path(evaluation, smoke)
+    # every model and decoding of this subset shares one gold file
+    gold_file = gold_path(evaluation_name(eval_subset, "greedy", limit), smoke)
     predictions_file = out / "predictions.jsonl"
     write_jsonl(gold_file, [{"table_id": q["table_id"], "question": q["question"], "sql": q["sql"]} for q in eval_questions])
     write_jsonl(predictions_file, predictions)
+    if candidate_rows is not None:
+        write_jsonl(out / "candidates.jsonl", candidate_rows)
 
     #run the evaluator on the model
     scores = official_scores(gold_file, split, predictions_file)
@@ -227,11 +281,10 @@ def train_and_evaluate(model, optimizer, name, vocab, train_examples, eval_quest
     unparseable = sum("error" in line for line in predictions)
     correct = round(scores["ex_accuracy"] * n)
     metrics = {
-        "name": name, "subset": eval_subset, "n": n, "decoding": "greedy", "device": device,
+        "name": name, "subset": eval_subset, "n": n, "decoding": decoding,
         "ex_accuracy": scores["ex_accuracy"], "lf_accuracy": scores["lf_accuracy"],
         "correct": correct, "valid_but_wrong": n - correct - unparseable, "unparseable": unparseable,
-        "seconds_total": round(seconds, 1), "seconds_per_question": round(seconds / n, 4),
-        "peak_memory_gb": peak_memory_gb(),
+        **details,
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
 

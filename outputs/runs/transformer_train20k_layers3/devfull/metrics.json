@@ -1,0 +1,15 @@
+{
+  "name": "transformer_train20k_layers3",
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "greedy",
+  "device": "cuda",
+  "ex_accuracy": 0.7075169219807623,
+  "lf_accuracy": 0.6513478209238808,
+  "correct": 5958,
+  "valid_but_wrong": 2167,
+  "unparseable": 296,
+  "seconds_total": 27.0,
+  "seconds_per_question": 0.0032,
+  "peak_memory_gb": 0.31
+}

@@ -1,0 +1,110 @@
+{
+  "name": "transformer_train20k_d512",
+  "config": {
+    "model": "transformer",
+    "vocab_size": 15534,
+    "d_model": 512,
+    "nhead": 8,
+    "num_layers": 2,
+    "dim_feedforward": 2048,
+    "dropout": 0.1,
+    "freeze_embeddings": false,
+    "use_projection": true,
+    "copy_mode": "pointer",
+    "glove": true,
+    "warmup_steps": 626,
+    "learning_rate": 0.0005
+  },
+  "train_subset": "train20k",
+  "examples": 19992,
+  "early_stopping": "devfull loss",
+  "epochs": 15,
+  "best_epoch": 12,
+  "best_dev_loss": 0.2401,
+  "minutes": 10.6,
+  "minutes_per_epoch": 0.71,
+  "parameters": 19801081,
+  "trainable_parameters": 19801081,
+  "device": "cuda",
+  "peak_memory_gb": 1.84,
+  "batch_size": 64,
+  "clip_norm": 1.0,
+  "seed": 48,
+  "loss_curve": [
+    {
+      "epoch": 1,
+      "train_loss": 2.316,
+      "dev_loss": 1.633
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.2358,
+      "dev_loss": 0.7674
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.6502,
+      "dev_loss": 0.4663
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4541,
+      "dev_loss": 0.3677
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3682,
+      "dev_loss": 0.3224
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3142,
+      "dev_loss": 0.301
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.2769,
+      "dev_loss": 0.2812
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.2459,
+      "dev_loss": 0.2711
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.2202,
+      "dev_loss": 0.258
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.1985,
+      "dev_loss": 0.2448
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.1803,
+      "dev_loss": 0.2564
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.1652,
+      "dev_loss": 0.2401
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.1508,
+      "dev_loss": 0.2419
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.1405,
+      "dev_loss": 0.2535
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.1312,
+      "dev_loss": 0.244
+    }
+  ]
+}
