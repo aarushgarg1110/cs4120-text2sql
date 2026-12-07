@@ -1,0 +1,6 @@
+model,LoRA on,training questions,steps,minutes,s/step,peak GB,trainable,% of model,dev execution
+lfm_v2_lora_train1k,attention + MLP,1000,125,2.5,1.201,3.38,9142272,0.78,77.5
+lfm_v2_lora_train5k,attention + MLP,5000,625,10.0,0.96,3.38,9142272,0.78,83.2
+lfm_v2_lora_train20k,attention + MLP,20000,2500,39.0,0.935,3.38,9142272,0.78,86.7
+lfm_v2_lora_trainfull,attention + MLP,56355,7045,110.2,0.939,3.38,9142272,0.78,88.5
+lfm_v2_lora_conv_trainfull,attention + MLP + conv,56355,7045,114.2,0.973,3.39,11108352,0.95,88.7

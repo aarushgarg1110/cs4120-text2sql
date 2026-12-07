@@ -1,0 +1,28 @@
+setup,kind,type,n,execution
+3-shot prompting,aggregation,none,11324,54.5
+3-shot prompting,aggregation,COUNT,1455,28.2
+3-shot prompting,aggregation,SUM,587,34.9
+3-shot prompting,aggregation,MAX,973,40.3
+3-shot prompting,aggregation,MIN,933,44.4
+3-shot prompting,aggregation,AVG,606,46.5
+3-shot prompting,conditions,0 or 1,10963,53.0
+3-shot prompting,conditions,2,3879,43.4
+3-shot prompting,conditions,3+,1036,37.0
+"LoRA, greedy",aggregation,none,11324,91.4
+"LoRA, greedy",aggregation,COUNT,1455,72.9
+"LoRA, greedy",aggregation,SUM,587,61.3
+"LoRA, greedy",aggregation,MAX,973,90.6
+"LoRA, greedy",aggregation,MIN,933,90.9
+"LoRA, greedy",aggregation,AVG,606,85.8
+"LoRA, greedy",conditions,0 or 1,10963,89.2
+"LoRA, greedy",conditions,2,3879,86.6
+"LoRA, greedy",conditions,3+,1036,84.9
+final setup,aggregation,none,11324,95.4
+final setup,aggregation,COUNT,1455,74.6
+final setup,aggregation,SUM,587,62.0
+final setup,aggregation,MAX,973,91.4
+final setup,aggregation,MIN,933,92.2
+final setup,aggregation,AVG,606,86.6
+final setup,conditions,0 or 1,10963,92.5
+final setup,conditions,2,3879,89.6
+final setup,conditions,3+,1036,87.9

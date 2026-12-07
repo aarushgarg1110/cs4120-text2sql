@@ -1,0 +1,5 @@
+setup,training minutes,seconds per test question,test execution
+0-shot prompting,0.0,0.1,45.8
+3-shot prompting,0.0,0.145,49.6
+"LoRA, greedy",110.2,0.087,88.3
+final setup,110.2,0.268,91.5
