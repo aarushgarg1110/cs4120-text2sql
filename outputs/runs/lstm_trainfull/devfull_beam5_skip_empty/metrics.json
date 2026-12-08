@@ -1,0 +1,16 @@
+{
+  "name": "lstm_trainfull",
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "beam5_skip_empty",
+  "ex_accuracy": 0.6552665954162213,
+  "lf_accuracy": 0.5690535565847287,
+  "correct": 5518,
+  "valid_but_wrong": 2728,
+  "unparseable": 175,
+  "from": "beam5",
+  "rule": "skip_empty",
+  "switched": 1321,
+  "seconds_total": 10.6,
+  "seconds_per_question": 0.0013
+}
