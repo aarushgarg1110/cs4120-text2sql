@@ -1,0 +1,15 @@
+{
+  "name": "transformer_train20k_warmup2000",
+  "subset": "devfull",
+  "n": 8421,
+  "decoding": "greedy",
+  "device": "cuda",
+  "ex_accuracy": 0.643866524165776,
+  "lf_accuracy": 0.5818786367414797,
+  "correct": 5422,
+  "valid_but_wrong": 2530,
+  "unparseable": 469,
+  "seconds_total": 23.4,
+  "seconds_per_question": 0.0028,
+  "peak_memory_gb": 0.28
+}

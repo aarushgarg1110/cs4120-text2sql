@@ -199,6 +199,20 @@ class TransformerSeq2Seq(nn.Module):
         memory, source_padding = self.encode(batch["input_ids"])
         return self.decode(memory, source_padding, batch["decoder_inputs"])
 
+    def start_decoding(self, batch):
+        """
+        for beam search: run the encoder once and keep what the decoder needs
+        every value is a tensor with one row per question
+        """
+        memory, source_padding = self.encode(batch["input_ids"])
+        return {"memory": memory, "source_padding": source_padding}
+
+    def next_probabilities(self, state, decoder_inputs):
+        """
+        for beam search: probabilities of the next output given the outputs so far
+        """
+        return self.decode(state["memory"], state["source_padding"], decoder_inputs)[:, -1]
+
     @torch.no_grad()
     def greedy_decode(self, batch, max_steps=100):
         """

@@ -1,0 +1,17 @@
+{
+  "name": "transformer_trainfull_layers3",
+  "subset": "testfull",
+  "n": 15878,
+  "decoding": "beam5",
+  "ex_accuracy": 0.778687492127472,
+  "lf_accuracy": 0.720682705630432,
+  "correct": 12364,
+  "valid_but_wrong": 3247,
+  "unparseable": 267,
+  "num_beams": 5,
+  "length_penalty": 1.0,
+  "device": "cuda",
+  "seconds_total": 210.3,
+  "seconds_per_question": 0.0132,
+  "peak_memory_gb": 0.37
+}

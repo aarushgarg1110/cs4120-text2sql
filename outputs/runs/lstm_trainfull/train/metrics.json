@@ -1,0 +1,90 @@
+{
+  "name": "lstm_trainfull",
+  "config": {
+    "model": "lstm",
+    "glove": true,
+    "learning_rate": 0.001
+  },
+  "train_subset": "trainfull",
+  "examples": 56331,
+  "early_stopping": "devfull loss",
+  "epochs": 13,
+  "best_epoch": 10,
+  "best_dev_loss": 0.2754,
+  "minutes": 5.8,
+  "minutes_per_epoch": 0.45,
+  "parameters": 5943801,
+  "trainable_parameters": 5943801,
+  "device": "cuda",
+  "peak_memory_gb": 0.3,
+  "batch_size": 64,
+  "clip_norm": null,
+  "seed": 48,
+  "loss_curve": [
+    {
+      "epoch": 1,
+      "train_loss": 0.986,
+      "dev_loss": 0.5791
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.54,
+      "dev_loss": 0.4673
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4231,
+      "dev_loss": 0.3872
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3523,
+      "dev_loss": 0.3439
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3032,
+      "dev_loss": 0.3119
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.2653,
+      "dev_loss": 0.3006
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.2388,
+      "dev_loss": 0.294
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.2187,
+      "dev_loss": 0.2808
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.1999,
+      "dev_loss": 0.2799
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.1841,
+      "dev_loss": 0.2754
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.1711,
+      "dev_loss": 0.2772
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.1599,
+      "dev_loss": 0.2769
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.1509,
+      "dev_loss": 0.2804
+    }
+  ]
+}

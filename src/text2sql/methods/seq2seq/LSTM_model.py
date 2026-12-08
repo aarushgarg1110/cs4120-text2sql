@@ -41,7 +41,17 @@ class LSTM(nn.Module):
 
         return torch.cat([write_probability * keyword_probability, (1 - write_probability) * attention], dim=2)
 
-    #use greedy algorithm to write the output 
+    #beam search (decoding.py): what the decoder needs about the input, one row per question
+    #(the encoder reruns at every step, the same way greedy_decode does it)
+    def start_decoding(self, batch):
+        return {"input_ids": batch["input_ids"], "input_lengths": batch["input_lengths"]}
+
+    # beam search: the probabilities of the next output, given the outputs so far
+    def next_probabilities(self, state, decoder_inputs):
+        batch = {"input_ids": state["input_ids"], "input_lengths": state["input_lengths"], "decoder_inputs": decoder_inputs}
+        return self.forward(batch)[:, -1, :]
+
+    #use greedy algorithm to write output
     def greedy_decode(self, batch):
         input_id_lists = batch["input_ids"].tolist()
         decoder_inputs = []
