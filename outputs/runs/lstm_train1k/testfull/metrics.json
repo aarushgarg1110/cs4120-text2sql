@@ -1,0 +1,15 @@
+{
+  "name": "lstm_train1k",
+  "subset": "testfull",
+  "n": 15878,
+  "decoding": "greedy",
+  "ex_accuracy": 0.03879581811311248,
+  "lf_accuracy": 0.011273460133518076,
+  "correct": 616,
+  "valid_but_wrong": 10436,
+  "unparseable": 4826,
+  "device": "cuda",
+  "seconds_total": 134.4,
+  "seconds_per_question": 0.0085,
+  "peak_memory_gb": 0.13
+}

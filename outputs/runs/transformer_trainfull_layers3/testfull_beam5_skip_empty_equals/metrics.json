@@ -1,0 +1,16 @@
+{
+  "name": "transformer_trainfull_layers3",
+  "subset": "testfull",
+  "n": 15878,
+  "decoding": "beam5_skip_empty_equals",
+  "ex_accuracy": 0.8314019397909057,
+  "lf_accuracy": 0.7669731704244868,
+  "correct": 13201,
+  "valid_but_wrong": 2522,
+  "unparseable": 155,
+  "from": "beam5",
+  "rule": "skip_empty_equals",
+  "switched": 1269,
+  "seconds_total": 19.3,
+  "seconds_per_question": 0.0012
+}
