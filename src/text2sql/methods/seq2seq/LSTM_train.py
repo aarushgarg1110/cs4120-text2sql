@@ -10,7 +10,7 @@ Writes (text2sql/outputs.py):
     outputs/runs/<name>/train/checkpoints/best.pt       best weights + config + vocab (not committed)
     outputs/runs/<name>/<eval subset>/predictions.jsonl
     outputs/runs/<name>/<eval subset>/metrics.json      official execution / exact-match accuracy, speed
-Beam search and execution-guided decoding of a trained run: scripts/decode.py, which calls predict_and_score below.
+Beam search and execution-guided decoding of a trained run: scripts/run_seq2seq.py, which calls predict_and_score below.
 
 """
 import argparse
@@ -237,7 +237,7 @@ def train_and_evaluate(model, optimizer, name, vocab, train_examples, eval_quest
 
 #predict eval_questions with a trained model and score them with the official evaluator
 #decoding: "greedy", "beam5" or "beam10" (see decoding.py); greedy writes outputs/runs/<name>/<eval subset>/,
-#beam5 writes <eval subset>_beam5/ with candidates.jsonl, which the execution rules in scripts/decode.py read
+#beam5 writes <eval subset>_beam5/ with candidates.jsonl, which the execution rules in scripts/run_seq2seq.py read
 def predict_and_score(model, name, vocab, eval_questions, eval_subset="devfull", limit=None, decoding="greedy"):
     beam_size = DECODINGS[decoding]["num_beams"]
 
