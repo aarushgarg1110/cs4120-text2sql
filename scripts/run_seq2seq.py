@@ -1,11 +1,11 @@
-"""decode a trained seq2seq run (lstm or transformer) again from its saved checkpoint, and score it with the official
+"""run a trained seq2seq model (lstm or transformer) from its saved checkpoint on a subset, and score it with the official
 evaluator 
 decoding names and folders are LFM2.5's (methods/lfm/decoding.py):
 
-    uv run python scripts/decode.py --run transformer_trainfull --decoding beam5                     beam search, 5 beams
-    uv run python scripts/decode.py --run transformer_trainfull --decoding beam5_skip_crashes        a rule over beam5's candidates
-    uv run python scripts/decode.py --run transformer_trainfull --subset testfull --decoding greedy  the test run
-    uv run python scripts/decode.py --run transformer_train20k --decoding beam5 --limit 200          quick check (outputs/smoke/)
+    uv run python scripts/run_seq2seq.py --run transformer_trainfull_layers3 --decoding beam5                     beam search, 5 beams
+    uv run python scripts/run_seq2seq.py --run transformer_trainfull_layers3 --decoding beam5_skip_crashes        a rule over beam5's candidates
+    uv run python scripts/run_seq2seq.py --run transformer_trainfull_layers3 --subset testfull --decoding greedy  the test run
+    uv run python scripts/run_seq2seq.py --run transformer_train20k --decoding beam5 --limit 200          quick check (outputs/smoke/)
 
 greedy and beam5/beam10 load outputs/runs/<run>/train/checkpoints/best.pt (checkpoints aren't committed: in Colab
 they're on Drive). A rule (<beam>_skip_crashes, _skip_empty, _skip_empty_equals; see text2sql/execution.py) loads
