@@ -1,5 +1,6 @@
 import argparse
 import json
+import time
 from pathlib import Path
 
 from text2sql.methods.knn.knn import run_predict, run_train
@@ -46,10 +47,12 @@ def write_predictions(predictions, predictions_path):
 
 
 # predict on set, save preds and scores
-def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates):
+def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates, train_seconds):
     method_name = f"knn_{variant}_{train_set}"
     settings = VARIANTS[variant]
+    predict_start = time.perf_counter()
     predictions = run_predict(eval_questions, tfidf_vectorizer, tfidf_matrix, sql_templates, settings)
+    predict_seconds = time.perf_counter() - predict_start
 
     write_predictions(predictions, PREDICTIONS_DIR / f"{method_name}_{eval_name}.jsonl")
     scores = shared_scorer(eval_questions, predictions, split)
@@ -69,6 +72,10 @@ def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfid
         "exact_match_accuracy": round(scores["exact_match_accuracy"], 4),
         "num_errors": num_errors,
         "num_train_templates": len(sql_templates),
+        "device": "cpu", # running on my mac only
+        "train_minutes": round(train_seconds / 60, 2),
+        "seconds_total": round(predict_seconds, 1),
+        "seconds_per_question": round(predict_seconds / len(eval_questions), 4),
         "accuracy_by_aggregation": scores["accuracy_by_aggregation"],
         "accuracy_by_num_conditions": scores["accuracy_by_num_conditions"],
     }
@@ -110,11 +117,13 @@ def main():
         training_questions = load_subset(train_set)
 
         for variant in variants:
+            train_start = time.perf_counter()
             tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, VARIANTS[variant])
+            train_seconds = time.perf_counter() - train_start
 
             for eval_name, eval_questions in eval_questions_by_name.items():
                 split = EVAL_SETS[eval_name]["split"]
-                evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates)
+                evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates, train_seconds)
 
 
 
