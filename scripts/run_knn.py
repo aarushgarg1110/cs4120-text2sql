@@ -8,6 +8,12 @@ from text2sql.subsets import load_subset
 
 TRAIN_SETS = ["train1k", "train5k", "train20k", "trainfull"]
 
+EVAL_SETS = {
+    "dev500": {"subset": "dev500", "split": "dev"},
+    "dev":    {"subset": "devfull", "split": "dev"},
+    "test":   {"subset": "testfull", "split": "test"},
+}
+
 # every KNN version so far, as which parts of the method are on:
 # lemmas + where_rules (week 2), ngram_range (1, 2) = bigrams and k = 5 vote (week 3), all_values + longest_first (week 4)
 # the week 5 switches (operator_words, ...) are off unless a version turns them on, so older versions stay the same
@@ -78,11 +84,13 @@ def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfid
 
 
 # usage: uv run python scripts/run_knn.py --variants all --train-sets all
-# both take one or more names, or "all" (default: v3_longest_first on trainfull)
+# --variants and --train-sets take one or more names, or "all" (default: v4_small_fixes on trainfull)
+# --eval-sets picks what gets scored (default: dev500 and dev); add test only for final runs
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS) + ["all"], default=["v3_longest_first"])
+    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS) + ["all"], default=["v4_small_fixes"])
     parser.add_argument("--train-sets", nargs="+", choices=TRAIN_SETS + ["all"], default=["trainfull"])
+    parser.add_argument("--eval-sets", nargs="+", choices=list(EVAL_SETS), default=["dev500", "dev"])
     args = parser.parse_args()
 
     variants = args.variants
@@ -93,18 +101,20 @@ def main():
     if "all" in train_sets:
         train_sets = TRAIN_SETS
 
-    dev500_questions = load_subset("dev500")
-    full_dev_questions = load_subset("devfull")
+    eval_questions_by_name = {}
+    for eval_name in args.eval_sets:
+        eval_questions_by_name[eval_name] = load_subset(EVAL_SETS[eval_name]["subset"])
 
-    # each train set is loaded once, then every variant trains on it and scores dev500 and the full dev set
+    # each train set is loaded once, then every variant trains on it and scores every eval set
     for train_set in train_sets:
         training_questions = load_subset(train_set)
 
         for variant in variants:
             tfidf_vectorizer, tfidf_matrix, sql_templates = run_train(training_questions, VARIANTS[variant])
 
-            evaluate_and_save(variant, train_set, "dev500", dev500_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
-            evaluate_and_save(variant, train_set, "dev", full_dev_questions, "dev", tfidf_vectorizer, tfidf_matrix, sql_templates)
+            for eval_name, eval_questions in eval_questions_by_name.items():
+                split = EVAL_SETS[eval_name]["split"]
+                evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates)
 
 
 
