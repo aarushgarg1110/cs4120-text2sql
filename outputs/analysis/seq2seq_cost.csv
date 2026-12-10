@@ -1,0 +1,9 @@
+model,training questions,epochs,minutes,peak GB,parameters,dev execution
+lstm_train1k,1000,18,0.4,0.22,5943801,4.0
+lstm_train5k,4999,15,0.8,0.24,5943801,11.8
+lstm_train20k,19992,17,2.4,0.26,5943801,43.9
+lstm_trainfull,56331,13,5.8,0.3,5943801,59.4
+transformer_train1k_layers3,1000,20,1.0,0.9,10338297,2.6
+transformer_train5k_layers3,4999,20,2.5,1.1,10338297,38.6
+transformer_train20k_layers3,19992,20,7.7,1.3,10338297,70.8
+transformer_trainfull_layers3,56331,20,20.7,1.5,10338297,78.9

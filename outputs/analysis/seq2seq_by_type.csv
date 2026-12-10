@@ -1,0 +1,19 @@
+setup,kind,type,n,execution
+"LSTM, final setup",aggregation,none,11324,68.4
+"LSTM, final setup",aggregation,COUNT,1455,58.1
+"LSTM, final setup",aggregation,SUM,587,42.1
+"LSTM, final setup",aggregation,MAX,973,67.2
+"LSTM, final setup",aggregation,MIN,933,67.3
+"LSTM, final setup",aggregation,AVG,606,67.2
+"LSTM, final setup",conditions,0 or 1,10963,70.6
+"LSTM, final setup",conditions,2,3879,59.2
+"LSTM, final setup",conditions,3+,1036,47.5
+"Transformer, final setup",aggregation,none,11324,86.8
+"Transformer, final setup",aggregation,COUNT,1455,64.9
+"Transformer, final setup",aggregation,SUM,587,59.1
+"Transformer, final setup",aggregation,MAX,973,83.9
+"Transformer, final setup",aggregation,MIN,933,84.0
+"Transformer, final setup",aggregation,AVG,606,80.0
+"Transformer, final setup",conditions,0 or 1,10963,85.0
+"Transformer, final setup",conditions,2,3879,80.7
+"Transformer, final setup",conditions,3+,1036,72.4

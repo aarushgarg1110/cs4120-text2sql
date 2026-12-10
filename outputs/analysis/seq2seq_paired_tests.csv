@@ -1,0 +1,8 @@
+comparison,fixed,broken,net,p
+"LSTM: greedy -> rule, dev",782,121,661,4.1256319389488516e-119
+"LSTM: greedy -> rule, test",1468,257,1211,7.817761274360213e-206
+"Transformer: greedy -> rule, dev",453,73,380,5.492435346905342e-68
+"Transformer: greedy -> rule, test",933,143,790,1.3681611975969851e-142
+"LSTM: random embeddings -> GloVe, dev",1393,745,648,3.661788873514568e-45
+"Transformer train20k: random embeddings -> GloVe, dev",1040,644,396,4.0396068455220184e-22
+"LSTM -> Transformer, final setup, test",3232,558,2674,0.0

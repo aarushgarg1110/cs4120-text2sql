@@ -1,0 +1,5 @@
+setup,training minutes,seconds per test questions,test execution
+"LSTM, greedy",5.8,0.004,58.7
+"LSTM, final setup",5.8,0.011,66.3
+"Transformer, greedy",20.7,0.003,78.2
+"Transformer, final setup",20.7,0.014,83.1
