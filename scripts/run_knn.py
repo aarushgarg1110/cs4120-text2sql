@@ -1,5 +1,6 @@
 import argparse
 import json
+import resource
 import time
 from pathlib import Path
 
@@ -76,6 +77,8 @@ def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfid
         "train_minutes": round(train_seconds / 60, 2),
         "seconds_total": round(predict_seconds, 1),
         "seconds_per_question": round(predict_seconds / len(eval_questions), 4),
+        "peak_memory_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30, 2), # RAM, macOS reports bytes
+        "tfidf_features": len(tfidf_vectorizer.vocabulary_),
         "accuracy_by_aggregation": scores["accuracy_by_aggregation"],
         "accuracy_by_num_conditions": scores["accuracy_by_num_conditions"],
     }
