@@ -21,10 +21,10 @@
   "num_errors": 1428,
   "num_train_templates": 755,
   "device": "cpu",
-  "train_minutes": 0.33,
-  "seconds_total": 50.5,
-  "seconds_per_question": 0.0032,
-  "peak_memory_gb": 0.79,
+  "train_minutes": 0.34,
+  "seconds_total": 60.8,
+  "seconds_per_question": 0.0038,
+  "peak_memory_gb": 0.74,
   "tfidf_features": 1196,
   "accuracy_by_aggregation": {
     "none": {
