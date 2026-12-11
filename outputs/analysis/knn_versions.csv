@@ -1,0 +1,9 @@
+version,change,execution,exact,unparseable,gain,fixed,broken,p
+v0,"v0: exact matching, nearest question",49.4,39.5,1587,,,,
+v0_lemmas,+ lemmas,51.6,42.1,1333,2.2,492,304,2.767517190718926e-11
+v0_lemmas_where,+ WHERE rules,53.3,44.6,1335,1.7,241,102,4.147332852815046e-14
+v0_bigrams,+ bigrams,54.8,45.9,1271,1.5,545,419,5.546817828927645e-05
+v1_bigrams,+ vote over 5 neighbors,57.1,48.0,810,2.4,446,248,5.119830909584454e-14
+v2_all_values,+ all-values vote,61.4,52.4,741,4.3,491,127,2.0849941296006682e-51
+v3_longest_first,+ longest match first,64.6,56.3,745,3.2,329,60,4.7704181845598005e-46
+v4_small_fixes,+ operator and aggregation words,67.3,59.8,745,2.6,258,35,3.709806012784423e-43
