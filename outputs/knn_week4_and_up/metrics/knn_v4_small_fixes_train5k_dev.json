@@ -20,6 +20,12 @@
   "exact_match_accuracy": 0.5802,
   "num_errors": 754,
   "num_train_templates": 3776,
+  "device": "cpu",
+  "train_minutes": 0.33,
+  "seconds_total": 6.6,
+  "seconds_per_question": 0.0008,
+  "peak_memory_gb": 0.79,
+  "tfidf_features": 3214,
   "accuracy_by_aggregation": {
     "none": {
       "num_questions": 6017,
