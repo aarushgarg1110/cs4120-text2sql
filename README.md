@@ -55,6 +55,12 @@ Predictions are one JSON line per question, in subset order: `{"query": {"sel": 
 
 For execution-guided decoding, `choose(candidates, table_id, split, rule)` in `src/text2sql/execution.py` returns the best-ranked candidate that runs, under one of the rules in `RULES`.
 
+## Seq2seq
+
+The LSTM and the Transformer use GloVe 6B 300d vectors, which are too big to be put directly into the repo. Please download zip file from https://nlp.stanford.edu/data/glove.6B.zip and put `glove.6B.300d.txt` into `data/glove/`. 
+
+`notebooks/seq2seq_runs.ipynb` trains and scores every seq2seq run on a Colab T4 GPU. To reproduce tables and figures for seq2seq run `uv run python scripts/seq2seq_analysis.py`.
+
 ## Outputs
 
 Every run writes under `outputs/`. Commit metrics and predictions, so anyone can compare methods question by question without rerunning them. Model weights, checkpoints and logs stay out of git.
