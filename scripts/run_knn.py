@@ -1,8 +1,21 @@
+"""Train and score KNN versions on WikiSQL; writes predictions and metrics to outputs/knn_week4_and_up/.
+
+    uv run python scripts/run_knn.py --variants all --train-sets all            # every version on dev500 and dev
+    uv run python scripts/run_knn.py --train-sets trainfull --eval-sets test    # the final version on test
+
+--variants and --train-sets take one or more names, or "all" (default: v4_small_fixes on trainfull). --eval-sets
+picks what gets scored (default: dev500 and dev); add test only for final runs, one training set per command, so the
+lemma cache starts cold and the times are comparable.
+"""
 import argparse
 import json
-import resource
 import time
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:  # Windows has no resource module; peak memory is then not recorded
+    resource = None
 
 from text2sql.methods.knn.knn import run_predict, run_train
 from text2sql.shared_scorer import shared_scorer
@@ -39,12 +52,10 @@ METRICS_DIR = RESULTS_DIR / "metrics"
 # one JSON line per question, the format load_predictions reads
 def write_predictions(predictions, predictions_path):
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
-    predictions_file = open(predictions_path, "w")
 
-    for prediction in predictions:
-        predictions_file.write(json.dumps(prediction) + "\n")
-
-    predictions_file.close()
+    with open(predictions_path, "w", encoding="utf8") as predictions_file:
+        for prediction in predictions:
+            predictions_file.write(json.dumps(prediction) + "\n")
 
 
 # predict on set, save preds and scores
@@ -77,25 +88,19 @@ def evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfid
         "train_minutes": round(train_seconds / 60, 2),
         "seconds_total": round(predict_seconds, 1),
         "seconds_per_question": round(predict_seconds / len(eval_questions), 4),
-        "peak_memory_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30, 2), # RAM, macOS reports bytes
+        "peak_memory_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30, 2) if resource else None, # RAM, macOS reports bytes
         "tfidf_features": len(tfidf_vectorizer.vocabulary_),
         "accuracy_by_aggregation": scores["accuracy_by_aggregation"],
         "accuracy_by_num_conditions": scores["accuracy_by_num_conditions"],
     }
 
     METRICS_DIR.mkdir(parents=True, exist_ok=True)
-    metrics_file = open(METRICS_DIR / f"{method_name}_{eval_name}.json", "w")
-    metrics_file.write(json.dumps(metrics, indent=2) + "\n")
-    metrics_file.close()
+    with open(METRICS_DIR / f"{method_name}_{eval_name}.json", "w", encoding="utf8") as metrics_file:
+        metrics_file.write(json.dumps(metrics, indent=2) + "\n")
 
     print(json.dumps(metrics, indent=2))
 
 
-
-
-# usage: uv run python scripts/run_knn.py --variants all --train-sets all
-# --variants and --train-sets take one or more names, or "all" (default: v4_small_fixes on trainfull)
-# --eval-sets picks what gets scored (default: dev500 and dev); add test only for final runs
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--variants", nargs="+", choices=list(VARIANTS) + ["all"], default=["v4_small_fixes"])
@@ -127,9 +132,6 @@ def main():
             for eval_name, eval_questions in eval_questions_by_name.items():
                 split = EVAL_SETS[eval_name]["split"]
                 evaluate_and_save(variant, train_set, eval_name, eval_questions, split, tfidf_vectorizer, tfidf_matrix, sql_templates, train_seconds)
-
-
-
 
 
 if __name__ == "__main__":
