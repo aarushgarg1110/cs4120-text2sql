@@ -1,0 +1,8 @@
+error_part,"KNN, final version","KNN, final version, share %"
+select column,1953,37.4
+aggregation,1126,21.6
+number of conditions,198,3.8
+condition column,177,3.4
+operator,321,6.1
+value,33,0.6
+unparseable,1415,27.1

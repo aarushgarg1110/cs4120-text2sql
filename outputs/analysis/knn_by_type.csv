@@ -1,0 +1,10 @@
+setup,kind,type,n,execution
+"KNN, final version",aggregation,none,11324,71.3
+"KNN, final version",aggregation,COUNT,1455,45.7
+"KNN, final version",aggregation,SUM,587,46.0
+"KNN, final version",aggregation,MAX,973,65.0
+"KNN, final version",aggregation,MIN,933,66.9
+"KNN, final version",aggregation,AVG,606,64.4
+"KNN, final version",conditions,0 or 1,10963,70.8
+"KNN, final version",conditions,2,3879,62.6
+"KNN, final version",conditions,3+,1036,45.1
