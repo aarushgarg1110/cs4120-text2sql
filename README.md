@@ -1,24 +1,26 @@
 # CS4120 Text-to-SQL
 
-Final project for CS4120 (Natural Language Processing), Fall 2026. We translate natural-language questions into SQL on WikiSQL and compare three methods: KNN templates, a seq2seq model trained from scratch, and a fine-tuned LFM2.5-1.2B.
+Final project for CS4120 (Natural Language Processing), Fall 2026. We translate natural-language questions into SQL on WikiSQL and compare three methods: KNN templates, two seq2seq models trained from scratch (an LSTM and a Transformer), and a fine-tuned LFM2.5-1.2B.
 
 Team: Aarush Garg, Mokkh (Mike) Mitsuntisuk, Katrina Qiu, Alexander Schinkmann-Bonias
+
+The fine-tuned LoRA adapters are on Hugging Face: [aaru1011/lfm2.5-1.2b-wikisql-lora](https://huggingface.co/aaru1011/lfm2.5-1.2b-wikisql-lora).
 
 ## Setup
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. Clone and install. uv installs Python 3.12 and the exact package versions in `uv.lock`:
    ```
-    git clone https://github.com/aarushgarg1110/cs4120-text2sql.git
-    cd cs4120-text2sql
-    uv sync
+   git clone https://github.com/aarushgarg1110/cs4120-text2sql.git
+   cd cs4120-text2sql
+   uv sync
    ```
 3. Unpack the data:
    ```
-    uv run python scripts/setup_data.py
+   uv run python scripts/setup_data.py
    ```
 
-Run code with `uv run python ...`, or select `.venv` as the kernel for notebooks in VS Code or Jupyter.
+Run code with `uv run python ...`. For the notebooks, select `.venv` as the kernel in VS Code, or start Jupyter with `uv run --with jupyter jupyter lab`.
 
 ### Colab (LLM fine-tuning only)
 
@@ -58,21 +60,37 @@ For execution-guided decoding, `choose(candidates, table_id, split, rule)` in `s
 
 ## KNN
 
-KNN doesn't need any downloads and runs on laptop's CPU, no GPU. 
+KNN needs no downloads and runs on a laptop CPU. `scripts/run_knn.py` trains and scores any version on any training set:
 
-Importantly: `scripts/run_knn.py` trains and scores any version on any training set. 
+- every version on dev (the default eval sets are `dev500` and `dev`): `uv run python scripts/run_knn.py --variants all --train-sets all`
+- the final version on test, one training set per command so the times are comparable: `uv run python scripts/run_knn.py --train-sets trainfull --eval-sets test`
 
-To rerun every version on dev (default eval-sets are dev and dev500): `uv run python scripts/run_knn.py --variants all --train-sets all`. 
-
-If you want to run the final version on test (one train set per run b/c of timing fairness): `uv run python scripts/run_knn.py --train-sets trainfull --eval-sets test`. 
-
-To reproduce KNN's tables and figures, run `notebooks/knn_analysis.ipynb` with the `.venv` kernel.
+KNN's tables and figures: run `notebooks/knn_analysis.ipynb` with the `.venv` kernel.
 
 ## Seq2seq
 
-The LSTM and the Transformer use GloVe 6B 300d vectors, which are too big to be put directly into the repo. Please download zip file from https://nlp.stanford.edu/data/glove.6B.zip and put `glove.6B.300d.txt` into `data/glove/`. 
+The LSTM and the Transformer use GloVe 6B 300d vectors, which are too big for the repo: download https://huggingface.co/stanfordnlp/glove/resolve/main/glove.6B.zip (the Stanford NLP group's copy, the one `notebooks/seq2seq_runs.ipynb` downloads) and put `glove.6B.300d.txt` in `data/glove/`.
 
-`notebooks/seq2seq_runs.ipynb` trains and scores every seq2seq run on a Colab T4 GPU. To reproduce tables and figures for seq2seq run `uv run python scripts/seq2seq_analysis.py`.
+`notebooks/seq2seq_runs.ipynb` trains and scores every seq2seq run on a Colab T4 GPU. Seq2seq's tables and figures: `uv run python scripts/seq2seq_analysis.py`.
+
+## LFM2.5
+
+Fine-tuning needs an NVIDIA GPU; every reported run used a Colab T4 (see Colab above). The notebooks run the scripts in order:
+
+| Notebook | What it runs |
+|---|---|
+| `notebooks/lfm_1_runs.ipynb` | the 0-shot and 3-shot baselines, and LoRA on `train1k`, `train5k`, `train20k` and all of train |
+| `notebooks/lfm_1b_ablations.ipynb` | LoRA on the convolution layers too, and greedy vs. beam search vs. execution-guided decoding |
+| `notebooks/lfm_1c_test.ipynb` | every reported model, once, on the test set |
+| `notebooks/lfm_2_analysis.ipynb` | LFM2.5's tables and figures, from the committed outputs (no GPU needed) |
+
+To skip training, download the five trained adapters into `outputs/runs/`, then evaluate one, e.g. the final setup on dev (beam search first, then the rule over its replies). Evaluation also runs without an NVIDIA GPU, at about 0.8 s per question on a Mac, so `--limit 20` checks the first 20 dev questions in under a minute (written to `outputs/smoke/`); drop it to run all of dev:
+
+```
+uv run hf download aaru1011/lfm2.5-1.2b-wikisql-lora --include "lfm_v2_*/adapter/*" --local-dir outputs/runs
+uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5 --limit 20
+uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5_skip_empty_equals --limit 20
+```
 
 ## Outputs
 
@@ -86,4 +104,4 @@ Every run writes under `outputs/`. Commit metrics and predictions, so anyone can
 
 The flat `outputs/metrics/` and `outputs/predictions/` folders hold the weeks 2-3 KNN runs (v0 and v1) and are kept for history; new KNN runs go under `outputs/knn_week4_and_up/`.
 
-Name runs so the file says what produced it, e.g. `knn_v4_small_fixes_trainfull_test.json`. The full dev and test sets are `dev` and `test` in KNN's files and `devfull` and `testfull` in `runs/`. `shared_scorer` and the official `evaluate.py` give identical scores (checked on all six LFM dev runs), so use either.
+Name runs so the file says what produced it, e.g. `knn_v4_small_fixes_trainfull_test.json`. The full dev and test sets are `dev` and `test` in KNN's files and `devfull` and `testfull` in `runs/`. `shared_scorer` and the official `evaluate.py` give identical scores (checked on all six LFM dev runs and on KNN's final test run), so use either.

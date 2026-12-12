@@ -1,15 +1,10 @@
-# Rough plan: 
-# 
-# Firstly load up training data, then:
-# 1) Take the question, normalize/lemmatize it.
-# 2) Take the table associated with it, grab the headers, normalize (store the {table id: normalized headers}
-#    so we can check for table id and grab normalized headers quickly). 
-# 3) Check for each header, if it's in the normalized text. After, also 
-#    check for each word that was not marked [HEADER], check if the rows include it, then mark it 
-#    as VALUE. When running on rows, build the extracted HEADER_VALUE_DICT = { HEADERS: [ all header indexes (wikisql format uses header indexes) 
-#    , stored in the order we encounter them in], VALUES: [ " ...same idea... "] 
-# 4) (Not here, in knn.py more likely) Take that question's associated sql, replace sel: int with which HEADER, same with replacing condition with VALUE
+"""Masking for KNN: find the spans of a question that match a column name or a cell value of its table.
 
+mask_question(question_obj, settings) returns the question's tokens with each match replaced by [HEADER] or [VALUE]
+(e.g. "what team did smith play for" -> "what [HEADER] did [VALUE] play for"), plus the matched headers and values
+with their columns and positions. knn.py compares masked questions and fills SQL templates from the matches;
+settings turns each part of masking on or off (VARIANTS in scripts/run_knn.py).
+"""
 import math
 import spacy
 
@@ -57,8 +52,12 @@ def isnt_taken(taken_set, start_idx, tokens_len):
 
 # check if the question includes the [header/value] tokens 
 def find_tokens_in_question(q_tokens, tokens, taken_set):
+    # an empty span would "match" at position 0
+    if not tokens:
+        return None
+
     tokens_len = len(tokens)
-    
+
     for i in range(len(q_tokens) - tokens_len + 1):
         if q_tokens[i:i+tokens_len] == tokens and isnt_taken(taken_set, i, tokens_len):
             return i
@@ -125,7 +124,7 @@ def find_cols_containing(table, value_tokens, use_lemmas):
     for row in table["rows"]:
         for col, cell in enumerate(row):
 
-            # only care abt cell text that appeared first in col 
+            # only care about cell text that appeared first in col
             if col not in cell_text_by_col and normalize_tokens(cell, use_lemmas) == value_tokens:
                 cell_text_by_col[col] = str(cell)
 

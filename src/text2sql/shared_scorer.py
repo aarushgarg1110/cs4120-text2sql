@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from text2sql.load_data import PATH_TO_DATA
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# the official evaluator's lib/ isn't an installable package, so put its folder on the import path
 sys.path.insert(0, str(REPO_ROOT / "official_evaluator" / "wikisql"))
 from lib.dbengine import DBEngine
 from lib.query import Query
@@ -126,11 +127,9 @@ def shared_scorer(question_objs, predictions, split):
 
 def load_predictions(method_preds_path):
     predictions = []
-    method_preds_file = open(method_preds_path)
 
-    for line in method_preds_file:
-        predictions.append(json.loads(line))
-
-    method_preds_file.close()
+    with open(method_preds_path, encoding="utf8") as method_preds_file:
+        for line in method_preds_file:
+            predictions.append(json.loads(line))
 
     return predictions

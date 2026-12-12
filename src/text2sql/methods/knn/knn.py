@@ -1,3 +1,12 @@
+"""KNN template retrieval for text-to-SQL.
+
+Training: mask every training question (mask.py), turn its SQL into a template of slots (select header #i, where
+value #j), keep the templates that can be rebuilt, and fit TF-IDF on the masked questions.
+Prediction: mask the new question, rank the training questions by TF-IDF cosine similarity, keep the k nearest whose
+template uses every value found (all_values), fill their templates with this question's columns and values, and vote.
+The week 5 switches (operator_words, aggregation_words) then correct the comparison and the aggregation from words
+in the question.
+"""
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from text2sql.methods.knn.mask import mask_question, normalize_tokens
@@ -18,22 +27,8 @@ WORDS_BY_AGGREGATION = [
 
 # instead of k nearest neighbors, search this number-of-templates
 # for templates with equal number of conditions as values (meaning the candidate COULD be filled, even if filled incorrectly) 
-NUM_NEIGHBORS_TO_SEARCH = 100 # how far down the ranking we look for templates that use every value
+NUM_NEIGHBORS_TO_SEARCH = 100
 
-# Rough plan #2:
-# 
-# For training:
-# 1) For each train example, take the question, run mask_question 
-# 2) Part 4 in mask.py's rough plan, create the SQL template with the masked positions 
-# 3) Make sure to store the SQL template to the masked question's embedding, so we can retrieve it later
-# 4) Run TF-IDF on the masked questions, store the vectorized form of the masked question with the SQL template
-#
-# For new questions:
-# 1) Take the question, run mask_question
-# 2) Run TF-IDF on the masked question, retrieve the most similar masked question
-# 3) Take the SQL template associated with the most similar masked question, and fill in the masked
-#    positions with the values we extracted from the new question
-# 4) Return the filled-in SQL template as the final answer
 
 def create_sql_template(sql, headers, values):
     select_idx = None 
@@ -43,9 +38,8 @@ def create_sql_template(sql, headers, values):
     # Ex: values value = {'type': '[VALUE]', 'col': 3, 'text': '310-329 (20)', 'start': 11, 'size': 3}
     # sql: {'sel': 5, 'conds': [[3, 0, '310-329 (20)']], 'agg': 0}
 
-    # Check for each header if it is, we the selected column idx in the sql
+    # the slot of the matched header that is the gold query's select column
     for i in range(len(headers)):
-        # Check if the header's column index matches the selected column index in the SQL
         if headers[i]["col"] == sql["sel"]:
             select_idx = i
             break 
@@ -118,6 +112,7 @@ def vote_on_k_templates(nearest_train_indices, sql_templates, headers, values):
     if len(candidate_queries) == 0:
         return None
 
+    # ties go to the nearest neighbor: max keeps the first of equal counts, and the list is in similarity order
     return max(candidate_queries, key=candidate_queries.count)
 
 
@@ -127,7 +122,7 @@ def find_neighbors_using_n_vals(ranked_train_indices, sql_templates, headers, va
     neighbors_using_all_values = []
 
     for train_idx in ranked_train_indices:
-        select_idx, cond_templates, agg = sql_templates[train_idx]
+        _, cond_templates, _ = sql_templates[train_idx]
         uses_all_vals = len(cond_templates) == len(values)
         filled_sql_template = fill_sql_template(sql_templates[train_idx], headers, values)
 
@@ -149,6 +144,7 @@ def fix_operators_from_words(filled_query, question, values):
     for col, operator_num, value_text in filled_query["conds"]:
         for value in values:
             if value["col"] == col and value["text"] == value_text:
+                # value["start"] counts lemmatized tokens; each word lemmatizes to one token, so it indexes these words too
                 words_before = question_words[max(0, value["start"] - 2):value["start"]]
 
                 if words_before[-2:] in LESS_THAN_WORDS or words_before[-1:] in LESS_THAN_WORDS:
@@ -173,7 +169,7 @@ def fix_aggregation_from_words(filled_query, question, headers, values):
             masked_positions.add(i)
 
     free_words = []
-    # get still avalable words to check 
+    # words not inside a matched column name or value
     for i, word in enumerate(question_words):
         if i not in masked_positions:
             free_words.append(word)
