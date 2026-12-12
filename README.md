@@ -20,7 +20,7 @@ The fine-tuned LoRA adapters are on Hugging Face: [aaru1011/lfm2.5-1.2b-wikisql-
    uv run python scripts/setup_data.py
    ```
 
-Run code with `uv run python ...`, or select `.venv` as the kernel for notebooks in VS Code or Jupyter.
+Run code with `uv run python ...`. For the notebooks, select `.venv` as the kernel in VS Code, or start Jupyter with `uv run --with jupyter jupyter lab`.
 
 ### Colab (LLM fine-tuning only)
 
@@ -69,7 +69,7 @@ KNN's tables and figures: run `notebooks/knn_analysis.ipynb` with the `.venv` ke
 
 ## Seq2seq
 
-The LSTM and the Transformer use GloVe 6B 300d vectors, which are too big for the repo: download https://nlp.stanford.edu/data/glove.6B.zip and put `glove.6B.300d.txt` in `data/glove/`.
+The LSTM and the Transformer use GloVe 6B 300d vectors, which are too big for the repo: download https://huggingface.co/stanfordnlp/glove/resolve/main/glove.6B.zip (the Stanford NLP group's copy, the one `notebooks/seq2seq_runs.ipynb` downloads) and put `glove.6B.300d.txt` in `data/glove/`.
 
 `notebooks/seq2seq_runs.ipynb` trains and scores every seq2seq run on a Colab T4 GPU. Seq2seq's tables and figures: `uv run python scripts/seq2seq_analysis.py`.
 
@@ -84,12 +84,12 @@ Fine-tuning needs an NVIDIA GPU; every reported run used a Colab T4 (see Colab a
 | `notebooks/lfm_1c_test.ipynb` | every reported model, once, on the test set |
 | `notebooks/lfm_2_analysis.ipynb` | LFM2.5's tables and figures, from the committed outputs (no GPU needed) |
 
-To skip training, download the five trained adapters into `outputs/runs/`, then evaluate one, e.g. the final setup on dev (beam search first, then the rule over its replies):
+To skip training, download the five trained adapters into `outputs/runs/`, then evaluate one, e.g. the final setup on dev (beam search first, then the rule over its replies). Evaluation also runs without an NVIDIA GPU, at about 0.8 s per question on a Mac, so `--limit 20` checks the first 20 dev questions in under a minute (written to `outputs/smoke/`); drop it to run all of dev:
 
 ```
 uv run hf download aaru1011/lfm2.5-1.2b-wikisql-lora --include "lfm_v2_*/adapter/*" --local-dir outputs/runs
-uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5
-uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5_skip_empty_equals
+uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5 --limit 20
+uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5_skip_empty_equals --limit 20
 ```
 
 ## Outputs
