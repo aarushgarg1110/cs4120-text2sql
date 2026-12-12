@@ -9,13 +9,13 @@ Team: Aarush Garg, Mokkh (Mike) Mitsuntisuk, Katrina Qiu, Alexander Schinkmann-B
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. Clone and install. uv installs Python 3.12 and the exact package versions in `uv.lock`:
    ```
-   git clone https://github.com/aarushgarg1110/cs4120-text2sql.git
-   cd cs4120-text2sql
-   uv sync
+    git clone https://github.com/aarushgarg1110/cs4120-text2sql.git
+    cd cs4120-text2sql
+    uv sync
    ```
 3. Unpack the data:
    ```
-   uv run python scripts/setup_data.py
+    uv run python scripts/setup_data.py
    ```
 
 Run code with `uv run python ...`, or select `.venv` as the kernel for notebooks in VS Code or Jupyter.
@@ -23,6 +23,7 @@ Run code with `uv run python ...`, or select `.venv` as the kernel for notebooks
 ### Colab (LLM fine-tuning only)
 
 The Unsloth packages need an NVIDIA GPU, so they install only on Linux:
+
 ```
 pip install uv
 uv sync --group gpu
@@ -54,6 +55,18 @@ Learning curves use `train1k`, `train5k`, `train20k` and the full training set.
 Predictions are one JSON line per question, in subset order: `{"query": {"sel": ..., "agg": ..., "conds": [...]}}`, or `{"error": "..."}` when a method can't produce a query, which counts as wrong. Dataset statistics: `uv run python scripts/data_stats.py` (writes `outputs/data_stats.md`).
 
 For execution-guided decoding, `choose(candidates, table_id, split, rule)` in `src/text2sql/execution.py` returns the best-ranked candidate that runs, under one of the rules in `RULES`.
+
+## KNN
+
+KNN doesn't need any downloads and runs on laptop's CPU, no GPU. 
+
+Importantly: `scripts/run_knn.py` trains and scores any version on any training set. 
+
+To rerun every version on dev (default eval-sets are dev and dev500): `uv run python scripts/run_knn.py --variants all --train-sets all`. 
+
+If you want to run the final version on test (one train set per run b/c of timing fairness): `uv run python scripts/run_knn.py --train-sets trainfull --eval-sets test`. 
+
+To reproduce KNN's tables and figures, run `notebooks/knn_analysis.ipynb` with the `.venv` kernel.
 
 ## Seq2seq
 

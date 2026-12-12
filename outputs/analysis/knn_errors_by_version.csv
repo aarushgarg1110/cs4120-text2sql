@@ -1,0 +1,9 @@
+error_part,v0,v0_lemmas,v0_lemmas_where,v0_bigrams,v1_bigrams,v2_all_values,v3_longest_first,v4_small_fixes
+select column,1254,1226,1221,1011,1121,1132,1041,1016
+aggregation,629,708,678,721,679,722,712,613
+number of conditions,402,398,381,442,625,121,85,83
+condition column,258,281,170,193,199,208,86,89
+operator,104,99,121,136,139,280,297,195
+value,28,29,29,35,38,43,12,14
+unparseable,1587,1333,1335,1271,810,741,745,745
+all wrong,4262,4074,3935,3809,3611,3247,2978,2755

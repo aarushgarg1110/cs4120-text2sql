@@ -1,0 +1,8 @@
+comparison,fixed,broken,net,p
+v0 -> v0_lemmas,492,304,188,2.767517190718926e-11
+v0_lemmas -> v0_lemmas_where,241,102,139,4.147332852815046e-14
+v0_lemmas_where -> v0_bigrams,545,419,126,5.546817828927645e-05
+v0_bigrams -> v1_bigrams,446,248,198,5.119830909584454e-14
+v1_bigrams -> v2_all_values,491,127,364,2.0849941296006682e-51
+v2_all_values -> v3_longest_first,329,60,269,4.7704181845598005e-46
+v3_longest_first -> v4_small_fixes,258,35,223,3.709806012784423e-43
