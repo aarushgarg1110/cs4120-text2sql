@@ -35,7 +35,7 @@ def open_matrics(folder):
 #save a list of rows as a csv table in output/analysis
 def write_csv(name, rows):
     f = open(table_folder / name, "w", newline="", encoding="utf8")
-    csv.writer(f).writerows(rows)
+    csv.writer(f, lineterminator="\n").writerows(rows)
     f.close()
 
 #save the current figure in the figure folder and close it
