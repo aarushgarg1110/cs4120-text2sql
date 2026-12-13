@@ -92,6 +92,10 @@ uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapte
 uv run python scripts/run_lfm.py --prompt v2 --shots 0 --subset devfull --adapter lfm_v2_lora_trainfull --decoding beam5_skip_empty_equals --limit 20
 ```
 
+## Comparing the methods
+
+`notebooks/compare_methods.ipynb` builds every cross-method table and figure in the report from the committed outputs, with no GPU: main results, learning curves, accuracy by question type, cost, error types, and head-to-head tests. `uv run python scripts/knn_memory.py` measures KNN's own peak memory with `tracemalloc`, the counterpart of the GPU methods' `torch.cuda.max_memory_allocated`.
+
 ## Outputs
 
 Every run writes under `outputs/`. Commit metrics and predictions, so anyone can compare methods question by question without rerunning them. Model weights, checkpoints and logs stay out of git.
