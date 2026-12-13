@@ -1,0 +1,11 @@
+kind,type,n,KNN,LSTM,Transformer,LFM2.5 + LoRA
+all,all test questions,15878,67.1,66.3,83.1,91.5
+aggregation,none,11324,71.3,68.4,86.8,95.4
+aggregation,COUNT,1455,45.7,58.1,64.9,74.6
+aggregation,SUM,587,46.0,42.1,59.1,62.0
+aggregation,MAX,973,65.0,67.2,83.9,91.4
+aggregation,MIN,933,66.9,67.3,84.0,92.2
+aggregation,AVG,606,64.4,67.2,80.0,86.6
+conditions,0 or 1,10963,70.8,70.6,85.0,92.5
+conditions,2,3879,62.6,59.2,80.7,89.6
+conditions,3+,1036,45.1,47.5,72.4,87.9
