@@ -1,0 +1,7 @@
+comparison,fixed,broken,net,p
+KNN -> LSTM,2517,2645,-128,7.7e-02
+KNN -> Transformer,3519,973,2546,< 1e-300
+KNN -> LFM2.5 + LoRA,4218,349,3869,< 1e-300
+LSTM -> Transformer,3232,558,2674,< 1e-300
+LSTM -> LFM2.5 + LoRA,4261,264,3997,< 1e-300
+Transformer -> LFM2.5 + LoRA,1602,279,1323,3.1e-225

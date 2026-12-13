@@ -1,0 +1,10 @@
+error_part,KNN,LSTM,Transformer,LFM2.5 + LoRA
+select column,1953,2223,656,259
+aggregation,1126,1031,1001,757
+number of conditions,198,379,226,62
+condition column,177,1129,392,138
+operator,321,100,85,60
+value,33,192,162,78
+unparseable,1415,297,155,0
+all wrong,5223,5351,2677,1354
+"right, different query",1136,1599,1023,838

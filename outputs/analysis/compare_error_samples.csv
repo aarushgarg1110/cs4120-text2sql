@@ -1,0 +1,8 @@
+error type,KNN,LSTM,Transformer,LFM2.5
+select column,43,44,18,21
+aggregation,20,19,43,62
+number of conditions,3,6,8,0
+condition column,5,18,17,5
+operator,5,4,3,5
+value,2,2,6,6
+unparseable,22,7,5,1

@@ -1,0 +1,41 @@
+claim,value,source
+KNN: test execution / exact,67.1 / 60.0,C1
+KNN: test - dev,-0.2,C1
+LSTM: test execution / exact,66.3 / 56.2,C1
+LSTM: test - dev,-0.9,C1
+Transformer: test execution / exact,83.1 / 76.7,C1
+Transformer: test - dev,-0.3,C1
+LFM2.5 + LoRA: test execution / exact,91.5 / 86.2,C1
+LFM2.5 + LoRA: test - dev,-0.3,C1
+"LFM2.5 0-shot prompting, no fine-tuning: test execution",45.8,C1
+"LFM2.5 3-shot prompting, no fine-tuning: test execution",49.6,C1
+KNN: test execution with 1k / all of train (base decoding),64.8 / 67.1,C2
+LSTM: test execution with 1k / all of train (base decoding),3.9 / 58.7,C2
+Transformer: test execution with 1k / all of train (base decoding),2.6 / 78.2,C2
+LFM2.5 + LoRA: test execution with 1k / all of train (base decoding),77.0 / 88.3,C2
+KNN: training minutes / s per test question,2.45 / 0.007,C4
+KNN: training / answering memory GB,0.145 / 0.166,C4
+LSTM: training minutes / s per test question,5.8 / 0.011,C4
+LSTM: training / answering memory GB,0.3 / 0.46,C4
+Transformer: training minutes / s per test question,20.7 / 0.014,C4
+Transformer: training / answering memory GB,1.5 / 0.37,C4
+LFM2.5 + LoRA: training minutes / s per test question,110.2 / 0.268,C4
+LFM2.5 + LoRA: training / answering memory GB,3.38 / 4.71,C4
+KNN: hardest question type on test,3+ (conditions): 45.1,C3
+LSTM: hardest question type on test,SUM (aggregation): 42.1,C3
+Transformer: hardest question type on test,SUM (aggregation): 59.1,C3
+LFM2.5 + LoRA: hardest question type on test,SUM (aggregation): 62.0,C3
+3+ conditions: lowest vs highest method,KNN 45.1 vs LFM2.5 + LoRA 87.9,C3
+"KNN -> Transformer: test points gained, x training time, x answering time","+16.0 points, 8.4x, 2.0x",C4
+"Transformer -> LFM2.5 + LoRA: test points gained, x training time, x answering time","+8.4 points, 5.3x, 19.1x",C4
+KNN: biggest error type on test,select column (37.4%),C5
+LSTM: biggest error type on test,select column (41.5%),C5
+Transformer: biggest error type on test,aggregation (37.4%),C5
+LFM2.5 + LoRA: biggest error type on test,aggregation (55.9%),C5
+only KNN right,200,C6
+only LSTM right,101,C6
+only Transformer right,103,C6
+only LFM2.5 + LoRA right,660,C6
+every method wrong,729,C6
+every method right,7721,C6
+at least one method right (the oracle),15149,C6

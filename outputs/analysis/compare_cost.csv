@@ -1,0 +1,5 @@
+method,hardware,trainable parameters,model size,training minutes,training memory GB,answering memory GB,s per test question,test execution
+KNN,laptop CPU,0,"42,934 templates",2.45,0.145,0.166,0.007,67.1
+LSTM,T4 GPU,5943801,"5,943,801 parameters",5.8,0.3,0.46,0.011,66.3
+Transformer,T4 GPU,10338297,"10,338,297 parameters",20.7,1.5,0.37,0.014,83.1
+LFM2.5 + LoRA,T4 GPU,9142272,"9,142,272 of 1,170,340,608 (0.78%)",110.2,3.38,4.71,0.268,91.5

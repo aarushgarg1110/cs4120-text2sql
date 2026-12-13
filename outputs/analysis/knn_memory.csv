@@ -1,0 +1,5 @@
+model,training questions,templates,train peak MB,answer peak MB
+knn_v4_small_fixes_train1k,1000,755,14.3,72.6
+knn_v4_small_fixes_train5k,5000,3776,46.5,84.6
+knn_v4_small_fixes_train20k,20000,15308,96.8,137.0
+knn_v4_small_fixes_trainfull,56355,42934,148.3,170.1
